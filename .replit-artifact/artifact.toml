@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Quiniela Deportiva"
+version = "1.0.0"
+id = "artifacts/quiniela"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 25934
+
+[services.development]
+run = "pnpm --filter @workspace/quiniela run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/quiniela", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/quiniela", "run", "serve" ]
+
+[services.env]
+PORT = "25934"
+BASE_PATH = "/"
