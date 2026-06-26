@@ -1,3 +1,46 @@
+// ─── Enums y estados ─────────────────────────────────────────────────────────
+
+export type UserRole = "usuario" | "organizador" | "administrador";
+
+export type QuinielaStatus =
+  | "pendiente"
+  | "en_revision"
+  | "validada"
+  | "deposito_confirmado"
+  | "activa"
+  | "finalizada"
+  | "rechazada"
+  | "cancelada";
+
+export type QuinielaType = "general" | "privada" | "corporativa" | "amigos";
+
+export type ParticipantStatus = "pendiente" | "confirmado" | "rechazado" | "eliminado";
+
+export type ReferralStatus = "pendiente" | "confirmado" | "rechazado";
+
+export type ReferralRewardType = "puntos_vip" | "rifa" | "insignia" | "descuento_externo";
+
+export type MiniLeagueStatus = "pendiente" | "activa" | "finalizada" | "rechazada";
+
+export type TournamentPhase = "apertura" | "clausura" | "temporada" | "general";
+
+export type NotificationType =
+  | "jornada_iniciada"
+  | "pronosticos_pendientes"
+  | "partido_doble_hoy"
+  | "gol_de_oro_publicado"
+  | "subiste_posicion"
+  | "bajaste_posicion"
+  | "te_rebasaron"
+  | "resultado_cargado"
+  | "puntos_actualizados"
+  | "insignia_ganada"
+  | "quiniela_disponible"
+  | "quiniela_aprobada"
+  | "participacion_confirmada";
+
+// ─── Entidades base ──────────────────────────────────────────────────────────
+
 export interface Team {
   id: string;
   name: string;
@@ -19,7 +62,12 @@ export interface Tournament {
   id: string;
   name: string;
   season: string;
+  phase?: TournamentPhase;
   isActive: boolean;
+  startedAt?: string;
+  championTeamId?: string;
+  topScorerPlayerId?: string;
+  generalLeaderTeamId?: string;
 }
 
 export interface Round {
@@ -31,6 +79,9 @@ export interface Round {
   endDate: string;
   isActive: boolean;
   isClosed: boolean;
+  golDeOroMatchId?: string;
+  retoPerfectoAccumulated?: boolean;
+  retoPerfectoDescription?: string;
 }
 
 export interface MatchScorer {
@@ -52,6 +103,7 @@ export interface Match {
   status: "pending" | "live" | "finished" | "cancelled";
   homeScore?: number;
   awayScore?: number;
+  isGolDeOro?: boolean;
   homeCorners?: number;
   awayCorners?: number;
   homeYellowCards?: number;
@@ -75,14 +127,52 @@ export interface Match {
   highlightedPlayerId?: string;
 }
 
-export type CornersRange = "0-3" | "4-6" | "7-9" | "10+";
-export type CardsRange = "0-2" | "3-5" | "6+";
-export type ShotsRange = "0-3" | "4-7" | "8+";
-export type SavesRange = "0-2" | "3-5" | "6+";
-export type GoalsRange = "0-1" | "2-3" | "4+";
-export type FoulsRange = "0-8" | "9-15" | "16+";
-export type OffsidesRange = "0-2" | "3-5" | "6+";
-export type PossessionPick = "home" | "draw" | "away";
+// ─── Quiniela y participantes ────────────────────────────────────────────────
+
+export interface QuinielaParticipant {
+  userId: string;
+  status: ParticipantStatus;
+  confirmedAt?: string;
+  joinedAt: string;
+}
+
+export interface QuinielaCreateRequest {
+  name: string;
+  organizerName: string;
+  tournamentId: string;
+  tournamentName: string;
+  quinielaType: QuinielaType;
+  estimatedParticipants: number;
+  externalCost?: string;
+  physicalPrizes?: string;
+  startDate: string;
+  comments?: string;
+}
+
+export interface Quiniela {
+  id: string;
+  name: string;
+  code: string;
+  creatorId: string;
+  organizerName: string;
+  tournamentId: string;
+  tournamentName?: string;
+  quinielaType: QuinielaType;
+  status: QuinielaStatus;
+  estimatedParticipants?: number;
+  externalCost?: string;
+  physicalPrizes?: string;
+  startDate?: string;
+  comments?: string;
+  isValidated: boolean;
+  isDepositConfirmed: boolean;
+  adminNotes?: string;
+  participants: QuinielaParticipant[];
+  isActive: boolean;
+  createdAt: string;
+}
+
+// ─── Pronósticos ─────────────────────────────────────────────────────────────
 
 export interface Prediction {
   id: string;
@@ -92,48 +182,62 @@ export interface Prediction {
   winner?: "home" | "away" | "draw";
   homeScore?: number;
   awayScore?: number;
-  bothTeamsScore?: boolean;
-  firstTeamToScore?: "home" | "away";
-  firstScorerId?: string;
-  lastScorerId?: string;
-  cornersRange?: CornersRange;
-  yellowCardsRange?: CardsRange;
-  shotsOnTargetRange?: ShotsRange;
-  savesRange?: SavesRange;
-  totalGoalsRange?: GoalsRange;
-  foulRange?: FoulsRange;
-  offsidesRange?: OffsidesRange;
-  possession?: PossessionPick;
+  isPartidoDoble?: boolean;
   pointsEarned?: number;
+  isResultCorrect?: boolean;
+  isExactScore?: boolean;
   isCalculated?: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface Quiniela {
+export interface RoundPartidoDoble {
   id: string;
-  name: string;
-  code: string;
-  creatorId: string;
-  tournamentId: string;
-  participants: string[];
-  isActive: boolean;
+  userId: string;
+  quinielaId: string;
+  roundId: string;
+  matchId: string;
   createdAt: string;
 }
+
+export interface TournamentPrediction {
+  id: string;
+  userId: string;
+  quinielaId: string;
+  tournamentId: string;
+  championTeamId?: string;
+  generalLeaderTeamId?: string;
+  topScorerPlayerId?: string;
+  isLocked: boolean;
+  championPoints?: number;
+  leaderPoints?: number;
+  scorerPoints?: number;
+  createdAt: string;
+}
+
+// ─── Usuario ─────────────────────────────────────────────────────────────────
 
 export interface User {
   id: string;
   username: string;
   email: string;
   password: string;
-  role: "user" | "admin" | "superadmin";
+  role: UserRole;
+  referralCode?: string;
+  referredBy?: string;
   totalPoints: number;
   weeklyPoints: number;
   totalPredictions: number;
   correctPredictions: number;
+  exactScores: number;
+  currentStreak: number;
+  bestStreak: number;
+  worstStreak: number;
   badges: string[];
   createdAt: string;
 }
+
+// ─── Ranking y rachas ────────────────────────────────────────────────────────
 
 export interface LeaderboardEntry {
   userId: string;
@@ -144,4 +248,120 @@ export interface LeaderboardEntry {
   change: number;
   totalPredictions: number;
   correctPredictions: number;
+  exactScores: number;
+  currentStreak: number;
+  bestStreak: number;
+}
+
+export interface UserStreak {
+  userId: string;
+  quinielaId: string;
+  currentStreak: number;
+  bestStreak: number;
+  worstStreak: number;
+}
+
+// ─── Premios y retos ─────────────────────────────────────────────────────────
+
+export interface SurprisePrize {
+  id: string;
+  quinielaId?: string;
+  roundId?: string;
+  title: string;
+  description?: string;
+  sponsorName?: string;
+  winnerUserId?: string;
+  isAwarded: boolean;
+  createdAt: string;
+}
+
+export interface RetoPerfecto {
+  id: string;
+  quinielaId: string;
+  roundId: string;
+  winnerUserId?: string;
+  isAccumulated: boolean;
+  prizeDescription?: string;
+  validatedAt?: string;
+  createdAt: string;
+}
+
+// ─── Mini ligas ──────────────────────────────────────────────────────────────
+
+export interface MiniLeague {
+  id: string;
+  name: string;
+  code: string;
+  creatorId: string;
+  quinielaId?: string;
+  category: string;
+  status: MiniLeagueStatus;
+  members: string[];
+  createdAt: string;
+}
+
+// ─── Referidos ───────────────────────────────────────────────────────────────
+
+export interface Referral {
+  id: string;
+  referrerId: string;
+  referredUserId: string;
+  referredUsername?: string;
+  status: ReferralStatus;
+  rewardType?: ReferralRewardType;
+  rewardDescription?: string;
+  confirmedAt?: string;
+  createdAt: string;
+}
+
+export interface ReferralProgramConfig {
+  isActive: boolean;
+  defaultRewardType: ReferralRewardType;
+  defaultRewardDescription: string;
+}
+
+// ─── Notificaciones ──────────────────────────────────────────────────────────
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+// ─── Logros ──────────────────────────────────────────────────────────────────
+
+export interface BadgeDefinition {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+}
+
+// ─── Estadísticas ────────────────────────────────────────────────────────────
+
+export interface HistoricalStats {
+  userId: string;
+  username: string;
+  phase: TournamentPhase;
+  totalPoints: number;
+  roundsWon: number;
+  championships: number;
+  correctPredictions: number;
+  exactScores: number;
+  bestStreak: number;
+  accuracyPct: number;
+}
+
+export interface AdminLog {
+  id: string;
+  adminId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  details?: Record<string, unknown>;
+  createdAt: string;
 }

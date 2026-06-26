@@ -115,12 +115,18 @@ function LeaderRow({ entry, isMe, rank }: { entry: LeaderboardEntry; isMe: boole
         </View>
         <View style={lr.statsRow}>
           <Text style={[lr.stat, { color: colors.mutedForeground }]}>
-            {entry.totalPredictions} pron.
+            {entry.correctPredictions} aciertos
           </Text>
           <Text style={[lr.statDot, { color: colors.border }]}>·</Text>
           <Text style={[lr.stat, { color: colors.mutedForeground }]}>
-            {accuracy}% acierto
+            {entry.exactScores ?? 0} exactos
           </Text>
+          {(entry.currentStreak ?? 0) > 0 && (
+            <>
+              <Text style={[lr.statDot, { color: colors.border }]}>·</Text>
+              <Text style={[lr.stat, { color: colors.warning }]}>🔥 {entry.currentStreak}</Text>
+            </>
+          )}
         </View>
       </View>
 
@@ -130,8 +136,9 @@ function LeaderRow({ entry, isMe, rank }: { entry: LeaderboardEntry; isMe: boole
           {entry.totalPoints}
         </Text>
         <Text style={[lr.ptsLabel, { color: colors.mutedForeground }]}>pts</Text>
-        {entry.change > 0 && <Feather name="trending-up" size={11} color={colors.success} />}
-        {entry.change < 0 && <Feather name="trending-down" size={11} color="#FF4560" />}
+        {entry.change > 0 && <Text style={{ fontSize: 9, color: colors.success }}>▲</Text>}
+        {entry.change < 0 && <Text style={{ fontSize: 9, color: "#FF4560" }}>▼</Text>}
+        {entry.change === 0 && entry.rank <= 3 && <Text style={{ fontSize: 9, color: colors.mutedForeground }}>—</Text>}
       </View>
     </View>
   );
@@ -167,27 +174,18 @@ export default function RankingScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user, users } = useAuth();
-  const { predictions } = useApp();
+  const { getLeaderboard } = useApp();
   const [tab, setTab] = useState<"general" | "weekly">("general");
 
   const topPad = Math.max(insets.top, Platform.OS === "web" ? 67 : 0);
   const bottomPad = Math.max(insets.bottom + 60, Platform.OS === "web" ? 34 + 84 : 60);
 
   const leaderboard: LeaderboardEntry[] = useMemo(() => {
-    return users
-      .map((u, idx) => ({
-        userId: u.id,
-        username: u.username,
-        totalPoints: u.totalPoints,
-        weeklyPoints: u.weeklyPoints,
-        rank: 0,
-        change: idx % 3 === 0 ? 1 : idx % 3 === 1 ? -1 : 0,
-        totalPredictions: u.totalPredictions,
-        correctPredictions: u.correctPredictions,
-      }))
+    const lb = getLeaderboard();
+    return lb
       .sort((a, b) => tab === "general" ? b.totalPoints - a.totalPoints : b.weeklyPoints - a.weeklyPoints)
       .map((e, i) => ({ ...e, rank: i + 1 }));
-  }, [users, tab]);
+  }, [getLeaderboard, tab, users]);
 
   const top3 = leaderboard.slice(0, 3);
   const rest = leaderboard.slice(3);

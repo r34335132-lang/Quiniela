@@ -23,7 +23,7 @@ export default function QuinielaDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, users } = useAuth();
-  const { getQuiniela, matches, teams, predictions, rounds } = useApp();
+  const { getQuiniela, matches, teams, predictions, rounds, getLeaderboard } = useApp();
 
   const topPad = Math.max(insets.top, Platform.OS === "web" ? 67 : 0);
   const bottomPad = Math.max(insets.bottom + 20, Platform.OS === "web" ? 34 : 20);
@@ -43,18 +43,10 @@ export default function QuinielaDetailScreen() {
 
   const leaderboard = useMemo(() => {
     if (!quiniela) return [];
-    return quiniela.participants
-      .map((uid) => {
-        const u = users.find((usr) => usr.id === uid);
-        const preds = predictions.filter(
-          (p) => p.userId === uid && p.quinielaId === quiniela.id,
-        );
-        const pts = preds.reduce((acc, p) => acc + (p.pointsEarned ?? 0), 0);
-        return { userId: uid, username: u?.username ?? "Jugador", points: pts, predCount: preds.length };
-      })
-      .sort((a, b) => b.points - a.points)
-      .map((e, i) => ({ ...e, rank: i + 1 }));
-  }, [quiniela, users, predictions]);
+    return getLeaderboard(quiniela.id)
+      .filter((e) => quiniela.participants.some((p) => p.userId === e.userId && p.status === "confirmado"))
+      .map((e) => ({ userId: e.userId, username: e.username, points: e.totalPoints, predCount: e.totalPredictions, rank: e.rank, streak: e.currentStreak }));
+  }, [quiniela, getLeaderboard]);
 
   if (!quiniela) {
     return (

@@ -1,21 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-import {
-  DEFAULT_QUINIELA,
-  DEFAULT_USERS,
-  MATCHES,
-  ROUNDS,
-  TEAMS,
-  TOURNAMENTS,
-  PLAYERS,
-} from "@/constants/mockData";
+import { EMPTY_STORAGE } from "@/constants/emptyStorage";
 import type { User } from "@/constants/types";
 
 const STORAGE_KEYS = {
   currentUser: "@quiniela:currentUser",
   users: "@quiniela:users",
-  initialized: "@quiniela:initialized",
+  initialized: "@quiniela:initialized_v2",
 };
 
 interface AuthContextValue {
@@ -39,14 +31,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const initializeData = useCallback(async () => {
     const initialized = await AsyncStorage.getItem(STORAGE_KEYS.initialized);
     if (!initialized) {
-      await AsyncStorage.setItem("@quiniela:teams", JSON.stringify(TEAMS));
-      await AsyncStorage.setItem("@quiniela:players", JSON.stringify(PLAYERS));
-      await AsyncStorage.setItem("@quiniela:tournaments", JSON.stringify(TOURNAMENTS));
-      await AsyncStorage.setItem("@quiniela:rounds", JSON.stringify(ROUNDS));
-      await AsyncStorage.setItem("@quiniela:matches", JSON.stringify(MATCHES));
-      await AsyncStorage.setItem("@quiniela:quinielas", JSON.stringify([DEFAULT_QUINIELA]));
-      await AsyncStorage.setItem(STORAGE_KEYS.users, JSON.stringify(DEFAULT_USERS));
-      await AsyncStorage.setItem("@quiniela:predictions", JSON.stringify([]));
+      await AsyncStorage.setItem("@quiniela:teams", JSON.stringify(EMPTY_STORAGE.teams));
+      await AsyncStorage.setItem("@quiniela:players", JSON.stringify(EMPTY_STORAGE.players));
+      await AsyncStorage.setItem("@quiniela:tournaments", JSON.stringify(EMPTY_STORAGE.tournaments));
+      await AsyncStorage.setItem("@quiniela:rounds", JSON.stringify(EMPTY_STORAGE.rounds));
+      await AsyncStorage.setItem("@quiniela:matches", JSON.stringify(EMPTY_STORAGE.matches));
+      await AsyncStorage.setItem("@quiniela:quinielas", JSON.stringify(EMPTY_STORAGE.quinielas));
+      await AsyncStorage.setItem(STORAGE_KEYS.users, JSON.stringify(EMPTY_STORAGE.users));
+      await AsyncStorage.setItem("@quiniela:predictions", JSON.stringify(EMPTY_STORAGE.predictions));
+      await AsyncStorage.setItem("@quiniela:partidoDoble", JSON.stringify(EMPTY_STORAGE.partidoDoble));
+      await AsyncStorage.setItem("@quiniela:tournamentPredictions", JSON.stringify(EMPTY_STORAGE.tournamentPredictions));
+      await AsyncStorage.setItem("@quiniela:surprisePrizes", JSON.stringify(EMPTY_STORAGE.surprisePrizes));
+      await AsyncStorage.setItem("@quiniela:retoPerfecto", JSON.stringify(EMPTY_STORAGE.retoPerfecto));
+      await AsyncStorage.setItem("@quiniela:miniLeagues", JSON.stringify(EMPTY_STORAGE.miniLeagues));
+      await AsyncStorage.setItem("@quiniela:referrals", JSON.stringify(EMPTY_STORAGE.referrals));
+      await AsyncStorage.setItem("@quiniela:notifications", JSON.stringify(EMPTY_STORAGE.notifications));
+      await AsyncStorage.setItem("@quiniela:adminLogs", JSON.stringify(EMPTY_STORAGE.adminLogs));
       await AsyncStorage.setItem(STORAGE_KEYS.initialized, "true");
     }
   }, []);
@@ -99,11 +99,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         username,
         email,
         password,
-        role: "user",
+        role: "usuario",
+        referralCode: Math.random().toString(36).substring(2, 10).toUpperCase(),
         totalPoints: 0,
         weeklyPoints: 0,
         totalPredictions: 0,
         correctPredictions: 0,
+        exactScores: 0,
+        currentStreak: 0,
+        bestStreak: 0,
+        worstStreak: 0,
         badges: [],
         createdAt: new Date().toISOString(),
       };

@@ -217,7 +217,7 @@ export default function MatchDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id, quinielaId } = useLocalSearchParams<{ id: string; quinielaId: string }>();
   const { user } = useAuth();
-  const { getMatch, getTeam, getPrediction, savePrediction, recalculatePoints } = useApp();
+  const { getMatch, getTeam, getPrediction, savePrediction, recalculatePoints, setPartidoDoble, getPartidoDoble, getRound, isRoundLocked } = useApp();
 
   const topPad = Math.max(insets.top, Platform.OS === "web" ? 67 : 0);
   const bottomPad = Math.max(insets.bottom + 20, Platform.OS === "web" ? 34 : 20);
@@ -237,6 +237,12 @@ export default function MatchDetailScreen() {
   const [yellowCards, setYellowCards] = useState<CardsRange | undefined>(existing?.yellowCardsRange);
   const [shots, setShots] = useState<ShotsRange | undefined>(existing?.shotsOnTargetRange);
   const [goals, setGoals] = useState<GoalsRange | undefined>(existing?.totalGoalsRange);
+  const [winnerPick, setWinnerPick] = useState<"home" | "away" | "draw" | undefined>(
+    existing?.winner ?? (existing?.homeScore !== undefined && existing?.awayScore !== undefined
+      ? (existing.homeScore > existing.awayScore ? "home" : existing.awayScore > existing.homeScore ? "away" : "draw")
+      : undefined),
+  );
+  const [useExactScore, setUseExactScore] = useState(!!existing?.homeScore);
   const [possession, setPossession] = useState<PossessionPick | undefined>(existing?.possession);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<"predict" | "summary" | "challenges">("predict");
@@ -508,12 +514,10 @@ export default function MatchDetailScreen() {
               <Text style={[styles.pointsInfoTitle, { color: colors.text }]}>⚡ Sistema de puntos</Text>
               <View style={styles.pointsGrid}>
                 {[
-                  { label: "Marcador exacto", pts: "5 pts", color: "#FFD700" },
-                  { label: "Resultado correcto", pts: "3 pts", color: colors.primary },
-                  { label: "Diferencia goles", pts: "2 pts", color: colors.secondary },
-                  { label: "Total de goles", pts: "2 pts", color: colors.success },
-                  { label: "Ambos equipos anotan", pts: "1 pt", color: colors.warning },
-                  { label: "1er en anotar", pts: "1 pt", color: "#FF6B6B" },
+                  { label: "Resultado correcto", pts: "1 pt", color: colors.primary },
+                  { label: "Marcador exacto", pts: "+3 pts extra", color: "#FFD700" },
+                  { label: "Partido Doble ⭐", pts: "x2 (máx)", color: colors.secondary },
+                  { label: "Gol de Oro", pts: "x2 (máx)", color: "#FFD700" },
                 ].map((p) => (
                   <View key={p.label} style={styles.pointsRow}>
                     <View style={[styles.ptsTag, { backgroundColor: p.color + "22" }]}>
@@ -524,6 +528,30 @@ export default function MatchDetailScreen() {
                 ))}
               </View>
             </View>
+
+            {quinielaId && match && !isLocked && (
+              <TouchableOpacity
+                style={[styles.partidoDobleBtn, {
+                  backgroundColor: getPartidoDoble(quinielaId, match.roundId)?.matchId === match.id
+                    ? colors.warning + "33" : colors.muted,
+                  borderColor: getPartidoDoble(quinielaId, match.roundId)?.matchId === match.id
+                    ? colors.warning : colors.border,
+                }]}
+                onPress={async () => {
+                  const ok = await setPartidoDoble(quinielaId, match.roundId, match.id);
+                  if (!ok) Alert.alert("Bloqueado", "El Partido Doble se cierra cuando inicia la jornada.");
+                  else Alert.alert("⭐ Partido Doble", "Este partido vale doble si aciertas.");
+                }}
+                disabled={isRoundLocked(match.roundId)}
+              >
+                <Text style={{ fontSize: 16 }}>⭐</Text>
+                <Text style={[styles.partidoDobleText, { color: colors.text }]}>
+                  {getPartidoDoble(quinielaId, match.roundId)?.matchId === match.id
+                    ? "Partido Doble seleccionado"
+                    : "Elegir como Partido Doble"}
+                </Text>
+              </TouchableOpacity>
+            )}
           </>
         )}
 
@@ -808,6 +836,11 @@ const styles = StyleSheet.create({
   ptsTag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, minWidth: 60, alignItems: "center" },
   ptsTagText: { fontSize: 12, fontFamily: "Inter_700Bold" },
   ptsLabel: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  partidoDobleBtn: {
+    flexDirection: "row", alignItems: "center", gap: 10,
+    borderRadius: 14, borderWidth: 1, padding: 14, marginBottom: 16,
+  },
+  partidoDobleText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   challengesBanner: {
     flexDirection: "row", alignItems: "center", gap: 8,
     borderRadius: 12, borderWidth: 1, padding: 12, marginBottom: 18,

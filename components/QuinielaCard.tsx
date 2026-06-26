@@ -49,7 +49,7 @@ export function QuinielaCard({ quiniela, userPoints = 0, userRank, matchCount = 
                 <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>{quiniela.name}</Text>
                 <Text style={[styles.code, { color: colors.mutedForeground }]}>
                   Código: <Text style={{ color: colors.primary, fontFamily: "Inter_700Bold" }}>{quiniela.code}</Text>
-                  {"  ·  "}{quiniela.participants.length} jugadores
+                  {"  ·  "}{quiniela.participants.filter((p) => p.status === "confirmado").length} jugadores
                 </Text>
               </View>
               <View style={[styles.chevron, { backgroundColor: colors.muted }]}>
@@ -77,7 +77,7 @@ export function QuinielaCard({ quiniela, userPoints = 0, userRank, matchCount = 
               </View>
               <View style={[styles.divider, { backgroundColor: colors.border }]} />
               <View style={styles.stat}>
-                <Text style={[styles.statVal, { color: colors.text }]}>{quiniela.participants.length}</Text>
+                <Text style={[styles.statVal, { color: colors.text }]}>{quiniela.participants.filter((p) => p.status === "confirmado").length}</Text>
                 <Text style={[styles.statLbl, { color: colors.mutedForeground }]}>Jugadores</Text>
               </View>
             </View>

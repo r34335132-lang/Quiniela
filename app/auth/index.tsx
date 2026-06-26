@@ -163,11 +163,6 @@ export default function AuthScreen() {
               </LinearGradient>
             </TouchableOpacity>
 
-            {mode === "login" && (
-              <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-                Demo: demo@quiniela.mx / demo123{"\n"}Admin: admin@quiniela.mx / admin123
-              </Text>
-            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -200,5 +195,4 @@ const styles = StyleSheet.create({
   errorText: { fontSize: 13, fontFamily: "Inter_400Regular", flex: 1 },
   btn: { paddingVertical: 15, alignItems: "center", justifyContent: "center" },
   btnText: { fontSize: 15, fontFamily: "Inter_700Bold" },
-  hint: { fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center", lineHeight: 18 },
 });

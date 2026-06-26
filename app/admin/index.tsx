@@ -26,7 +26,7 @@ const STATUS_CONFIG = {
 export default function AdminScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { rounds, matches, teams, getActiveRound } = useApp();
+  const { rounds, matches, teams, getActiveRound, setGolDeOro } = useApp();
 
   const topPad = Math.max(insets.top, Platform.OS === "web" ? 67 : 0);
   const bottomPad = Math.max(insets.bottom + 20, Platform.OS === "web" ? 34 : 20);
@@ -69,6 +69,25 @@ export default function AdminScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
+        <View style={styles.adminNav}>
+          <TouchableOpacity
+            style={[styles.adminNavBtn, { backgroundColor: colors.primary + "22", borderColor: colors.primary + "44" }]}
+            onPress={() => router.push("/admin/quinielas")}
+          >
+            <Feather name="award" size={18} color={colors.primary} />
+            <Text style={[styles.adminNavText, { color: colors.primary }]}>Gestionar quinielas</Text>
+            <Feather name="chevron-right" size={16} color={colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.adminNavBtn, { backgroundColor: colors.secondary + "18", borderColor: colors.secondary + "44" }]}
+            onPress={() => router.push("/admin/prizes")}
+          >
+            <Feather name="gift" size={18} color={colors.secondary} />
+            <Text style={[styles.adminNavText, { color: colors.secondary }]}>Premios y Reto Perfecto</Text>
+            <Feather name="chevron-right" size={16} color={colors.secondary} />
+          </TouchableOpacity>
+        </View>
+
         <View style={styles.statsRow}>
           {[
             { label: "Pendientes", value: pendingCount, color: colors.warning },
@@ -150,6 +169,17 @@ export default function AdminScreen() {
                     <View style={[styles.statusPill, { backgroundColor: sc.color + "22" }]}>
                       <Text style={[styles.statusPillText, { color: sc.color }]}>{sc.label}</Text>
                     </View>
+                    {match.isGolDeOro && (
+                      <View style={[styles.golDeOroBadge, { backgroundColor: "#FFD70022" }]}>
+                        <Text style={{ fontSize: 10, color: "#FFD700", fontFamily: "Inter_700Bold" }}>⭐ Gol de Oro</Text>
+                      </View>
+                    )}
+                    <TouchableOpacity
+                      style={[styles.editBtn, { backgroundColor: "#FFD70022", borderColor: "#FFD70044" }]}
+                      onPress={() => setGolDeOro(round.id, match.id)}
+                    >
+                      <Feather name="star" size={14} color="#FFD700" />
+                    </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.editBtn, { backgroundColor: colors.primary + "22", borderColor: colors.primary + "44" }]}
                       onPress={() =>
@@ -185,7 +215,14 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
   scroll: { padding: 16 },
+  adminNav: { gap: 8, marginBottom: 16 },
+  adminNavBtn: {
+    flexDirection: "row", alignItems: "center", gap: 10,
+    borderRadius: 12, borderWidth: 1, padding: 14,
+  },
+  adminNavText: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold" },
   statsRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
+  golDeOroBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   statBox: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 14, alignItems: "center", gap: 4 },
   statValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
   statLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },

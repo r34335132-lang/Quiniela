@@ -67,7 +67,7 @@ export default function ProfileScreen() {
           </LinearGradient>
           <Text style={[styles.username, { color: colors.text }]}>{user?.username}</Text>
           <Text style={[styles.email, { color: colors.mutedForeground }]}>{user?.email}</Text>
-          {user?.role === "admin" && (
+          {user?.role === "administrador" && (
             <View style={[styles.roleBadge, { backgroundColor: colors.warning + "22" }]}>
               <Feather name="shield" size={12} color={colors.warning} />
               <Text style={[styles.roleText, { color: colors.warning }]}>Administrador</Text>
@@ -91,6 +91,34 @@ export default function ProfileScreen() {
             </View>
           ))}
         </View>
+
+        <Text style={[styles.sectionTitle, { color: colors.text }]}>Explorar</Text>
+        <View style={styles.linkGrid}>
+          {[
+            { route: "/stats", icon: "bar-chart-2", label: "Estadísticas", color: colors.primary },
+            { route: "/mini-leagues", icon: "users", label: "Mini ligas", color: colors.secondary },
+            { route: "/achievements", icon: "award", label: "Logros", color: colors.warning },
+            { route: "/referrals", icon: "share-2", label: "Referidos", color: colors.success },
+            { route: "/reto-perfecto", icon: "target", label: "Reto Perfecto", color: "#FFD700" },
+            { route: "/notifications", icon: "bell", label: "Notificaciones", color: colors.live ?? "#FF4560" },
+          ].map((item) => (
+            <TouchableOpacity
+              key={item.route}
+              style={[styles.linkBox, { backgroundColor: colors.card, borderColor: colors.border }]}
+              onPress={() => router.push(item.route as any)}
+            >
+              <Feather name={item.icon as any} size={20} color={item.color} />
+              <Text style={[styles.linkLabel, { color: colors.text }]}>{item.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {user?.referralCode && (
+          <View style={[styles.referralBox, { backgroundColor: colors.primary + "14", borderColor: colors.primary + "44" }]}>
+            <Text style={[styles.referralLabel, { color: colors.mutedForeground }]}>Tu código de referido</Text>
+            <Text style={[styles.referralCode, { color: colors.primary }]}>{user.referralCode}</Text>
+          </View>
+        )}
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Insignias</Text>
         <View style={styles.badgeGrid}>
@@ -120,7 +148,7 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        {user?.role === "admin" && (
+        {user?.role === "administrador" && (
           <>
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Administración</Text>
             <TouchableOpacity
@@ -205,6 +233,12 @@ const styles = StyleSheet.create({
   statValue: { fontSize: 22, fontFamily: "Inter_700Bold" },
   statLabel: { fontSize: 11, fontFamily: "Inter_400Regular", textAlign: "center" },
   sectionTitle: { fontSize: 16, fontFamily: "Inter_700Bold", marginBottom: 12 },
+  linkGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 24 },
+  linkBox: { width: "30%", borderRadius: 12, borderWidth: 1, padding: 14, alignItems: "center", gap: 6 },
+  linkLabel: { fontSize: 10, fontFamily: "Inter_500Medium", textAlign: "center" },
+  referralBox: { borderRadius: 12, borderWidth: 1, padding: 14, alignItems: "center", marginBottom: 24, gap: 4 },
+  referralLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  referralCode: { fontSize: 20, fontFamily: "Inter_700Bold", letterSpacing: 2 },
   badgeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: 24 },
   badgeBox: { width: "30%", borderRadius: 12, borderWidth: 1, padding: 14, alignItems: "center", gap: 6 },
   badgeName: { fontSize: 10, fontFamily: "Inter_500Medium", textAlign: "center" },

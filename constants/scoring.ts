@@ -1,128 +1,153 @@
 import type { Match, Prediction } from "./types";
 
-function getCornersRange(total: number): string {
-  if (total <= 3) return "0-3";
-  if (total <= 6) return "4-6";
-  if (total <= 9) return "7-9";
-  return "10+";
+export const SCORING = {
+  resultPoints: 1,
+  exactScoreBonus: 3,
+  partidoDobleMultiplier: 2,
+  golDeOroMultiplier: 2,
+  maxMultiplier: 2,
+  championPredictionPoints: 5,
+} as const;
+
+function getWinner(home: number, away: number): "home" | "away" | "draw" {
+  if (home > away) return "home";
+  if (away > home) return "away";
+  return "draw";
 }
 
-function getCardsRange(total: number): string {
-  if (total <= 2) return "0-2";
-  if (total <= 5) return "3-5";
-  return "6+";
+export interface ScoringOptions {
+  isPartidoDoble?: boolean;
+  isGolDeOro?: boolean;
 }
 
-function getShotsRange(total: number): string {
-  if (total <= 3) return "0-3";
-  if (total <= 7) return "4-7";
-  return "8+";
+export interface ScoringResult {
+  points: number;
+  isResultCorrect: boolean;
+  isExactScore: boolean;
 }
 
-function getSavesRange(total: number): string {
-  if (total <= 2) return "0-2";
-  if (total <= 5) return "3-5";
-  return "6+";
-}
-
-function getGoalsRange(total: number): string {
-  if (total <= 1) return "0-1";
-  if (total <= 3) return "2-3";
-  return "4+";
-}
-
-function getFoulsRange(total: number): string {
-  if (total <= 8) return "0-8";
-  if (total <= 15) return "9-15";
-  return "16+";
-}
-
-function getOffsidesRange(total: number): string {
-  if (total <= 2) return "0-2";
-  if (total <= 5) return "3-5";
-  return "6+";
-}
-
-export function calculatePoints(prediction: Prediction, match: Match): number {
+export function calculatePoints(
+  prediction: Prediction,
+  match: Match,
+  options: ScoringOptions = {},
+): ScoringResult {
   if (
     match.status !== "finished" ||
     match.homeScore === undefined ||
     match.awayScore === undefined
   ) {
-    return 0;
+    return { points: 0, isResultCorrect: false, isExactScore: false };
   }
 
-  let points = 0;
   const rH = match.homeScore;
   const rA = match.awayScore;
   const pH = prediction.homeScore ?? 0;
   const pA = prediction.awayScore ?? 0;
 
-  const realWinner = rH > rA ? "home" : rA > rH ? "away" : "draw";
-  const predWinner = pH > pA ? "home" : pA > pH ? "away" : "draw";
+  const realWinner = getWinner(rH, rA);
+  const predWinner = prediction.winner ?? getWinner(pH, pA);
+  const isExactScore = pH === rH && pA === rA;
+  const isResultCorrect = predWinner === realWinner;
 
-  if (pH === rH && pA === rA) points += 5;
-  if (predWinner === realWinner) points += 3;
-  if (Math.abs(pH - pA) === Math.abs(rH - rA)) points += 2;
-  if (pH + pA === rH + rA) points += 2;
-  if (pH === rH) points += 1;
-  if (pA === rA) points += 1;
-
-  const realBoth = rH > 0 && rA > 0;
-  if (prediction.bothTeamsScore !== undefined && prediction.bothTeamsScore === realBoth) points += 1;
-
-  if (prediction.firstTeamToScore && match.scorers && match.scorers.length > 0) {
-    const firstScorer = match.scorers[0];
-    const firstTeam = match.homeTeamId === firstScorer.playerId ? "home" : "away";
-    if (prediction.firstTeamToScore === firstTeam) points += 1;
+  if (!isResultCorrect) {
+    return { points: 0, isResultCorrect: false, isExactScore: false };
   }
 
-  if (match.homeCorners !== undefined && match.awayCorners !== undefined) {
-    const totalCorners = match.homeCorners + match.awayCorners;
-    if (prediction.cornersRange === getCornersRange(totalCorners)) points += 1;
-  }
+  let points = SCORING.resultPoints;
+  if (isExactScore) points += SCORING.exactScoreBonus;
 
-  if (match.homeYellowCards !== undefined && match.awayYellowCards !== undefined) {
-    const totalYellow = match.homeYellowCards + match.awayYellowCards;
-    if (prediction.yellowCardsRange === getCardsRange(totalYellow)) points += 1;
-  }
+  let multiplier = 1;
+  const isPartidoDoble = options.isPartidoDoble ?? prediction.isPartidoDoble;
+  const isGolDeOro = options.isGolDeOro ?? match.isGolDeOro;
 
-  if (match.homeShotsOnTarget !== undefined && match.awayShotsOnTarget !== undefined) {
-    const totalShots = match.homeShotsOnTarget + match.awayShotsOnTarget;
-    if (prediction.shotsOnTargetRange === getShotsRange(totalShots)) points += 1;
-  }
+  if (isPartidoDoble) multiplier *= SCORING.partidoDobleMultiplier;
+  if (isGolDeOro) multiplier *= SCORING.golDeOroMultiplier;
+  if (multiplier > SCORING.maxMultiplier) multiplier = SCORING.maxMultiplier;
 
-  if (match.homeSaves !== undefined && match.awaySaves !== undefined) {
-    const totalSaves = match.homeSaves + match.awaySaves;
-    if (prediction.savesRange === getSavesRange(totalSaves)) points += 1;
-  }
-
-  if (prediction.totalGoalsRange === getGoalsRange(rH + rA)) points += 1;
-
-  if (match.homeFouls !== undefined && match.awayFouls !== undefined) {
-    const totalFouls = match.homeFouls + match.awayFouls;
-    if (prediction.foulRange === getFoulsRange(totalFouls)) points += 1;
-  }
-
-  if (match.homeOffsides !== undefined && match.awayOffsides !== undefined) {
-    const totalOffsides = match.homeOffsides + match.awayOffsides;
-    if (prediction.offsidesRange === getOffsidesRange(totalOffsides)) points += 1;
-  }
-
-  if (match.homePossession !== undefined && prediction.possession) {
-    const homePoss = match.homePossession;
-    const realPoss = homePoss > 55 ? "home" : homePoss < 45 ? "away" : "draw";
-    if (prediction.possession === realPoss) points += 1;
-  }
-
-  return points;
+  return {
+    points: Math.floor(points * multiplier),
+    isResultCorrect: true,
+    isExactScore,
+  };
 }
 
-export const BADGES = {
-  first_prediction: { id: "first_prediction", name: "Primer Pronóstico", icon: "star" },
-  streak_3: { id: "streak_3", name: "Racha de 3", icon: "zap" },
-  streak_5: { id: "streak_5", name: "Racha de 5", icon: "award" },
-  top_10: { id: "top_10", name: "Top 10", icon: "trending-up" },
-  top_3: { id: "top_3", name: "Podio", icon: "award" },
-  perfect_week: { id: "perfect_week", name: "Semana Perfecta", icon: "check-circle" },
+export const BADGES: Record<string, { id: string; name: string; description: string; icon: string }> = {
+  first_prediction: {
+    id: "first_prediction",
+    name: "Primer Pronóstico",
+    description: "Realizaste tu primer pronóstico",
+    icon: "star",
+  },
+  round_winner: {
+    id: "round_winner",
+    name: "Líder de Jornada",
+    description: "Ganaste una jornada",
+    icon: "trending-up",
+  },
+  streak_10: {
+    id: "streak_10",
+    name: "Racha de 10",
+    description: "10 aciertos consecutivos",
+    icon: "zap",
+  },
+  rounds_won_3: {
+    id: "rounds_won_3",
+    name: "3 Jornadas Ganadas",
+    description: "Ganaste 3 jornadas",
+    icon: "award",
+  },
+  tournament_champion: {
+    id: "tournament_champion",
+    name: "Campeón del Torneo",
+    description: "Ganaste el torneo",
+    icon: "award",
+  },
+  best_streak: {
+    id: "best_streak",
+    name: "Mejor Racha",
+    description: "Alcanzaste la mejor racha del torneo",
+    icon: "flame",
+  },
+  exact_score: {
+    id: "exact_score",
+    name: "Marcador Exacto",
+    description: "Acierto de marcador exacto",
+    icon: "target",
+  },
+  reto_perfecto: {
+    id: "reto_perfecto",
+    name: "Reto Perfecto",
+    description: "Aciertas todos los resultados de una jornada",
+    icon: "check-circle",
+  },
+  founding_member: {
+    id: "founding_member",
+    name: "Participante Fundador",
+    description: "Miembro fundador de una quiniela",
+    icon: "users",
+  },
+  top_referrer: {
+    id: "top_referrer",
+    name: "Referidor Destacado",
+    description: "Referiste participantes confirmados",
+    icon: "share-2",
+  },
+};
+
+export const QUINIELA_STATUS_LABELS: Record<string, { label: string; color: string }> = {
+  pendiente: { label: "Pendiente", color: "#8899BB" },
+  en_revision: { label: "En revisión", color: "#FFB020" },
+  validada: { label: "Validada", color: "#00C4FF" },
+  deposito_confirmado: { label: "Depósito confirmado", color: "#7B61FF" },
+  activa: { label: "Activa", color: "#00E676" },
+  finalizada: { label: "Finalizada", color: "#8899BB" },
+  rechazada: { label: "Rechazada", color: "#FF4560" },
+  cancelada: { label: "Cancelada", color: "#8899BB" },
+};
+
+export const PARTICIPANT_STATUS_LABELS: Record<string, string> = {
+  pendiente: "Pendiente de confirmación",
+  confirmado: "Confirmado",
+  rechazado: "Rechazado",
+  eliminado: "Eliminado",
 };
