@@ -14,7 +14,11 @@
       "backgroundColor": "#070D1F"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.rafafndz.quiniela",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "backgroundColor": "#070D1F"
@@ -35,6 +39,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5bc21485-fdfe-45cc-8e43-86998aaba40e"
+      }
     }
   }
 }
