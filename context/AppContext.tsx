@@ -1,566 +1,101 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { buildLeaderboard } from "@/constants/ranking";
-import { calculatePoints } from "@/constants/scoring";
-import { computeStreakFromPredictions } from "@/constants/streaks";
-import type {
-  AdminLog,
-  AppNotification,
-  Match,
-  MiniLeague,
-  Prediction,
-  Quiniela,
-  QuinielaCreateRequest,
-  Referral,
-  ReferralProgramConfig,
-  RetoPerfecto,
-  Round,
-  RoundPartidoDoble,
-  SurprisePrize,
-  Team,
-  Tournament,
-  TournamentPrediction,
-  User,
-  Player,
-  LeaderboardEntry,
-} from "@/constants/types";
+import type { AdminLog, AppNotification, LeaderboardEntry, Match, MiniLeague, Player, Prediction, Quiniela, QuinielaCreateRequest, Referral, ReferralProgramConfig, RetoPerfecto, Round, RoundPartidoDoble, SurprisePrize, Team, Tournament, TournamentPrediction } from "@/constants/types";
+import { supabase } from "@/lib/supabase";
 import { useAuth } from "./AuthContext";
 
-const STORAGE = {
-  teams: "@quiniela:teams",
-  players: "@quiniela:players",
-  tournaments: "@quiniela:tournaments",
-  rounds: "@quiniela:rounds",
-  matches: "@quiniela:matches",
-  quinielas: "@quiniela:quinielas",
-  predictions: "@quiniela:predictions",
-  partidoDoble: "@quiniela:partidoDoble",
-  tournamentPredictions: "@quiniela:tournamentPredictions",
-  surprisePrizes: "@quiniela:surprisePrizes",
-  retoPerfecto: "@quiniela:retoPerfecto",
-  miniLeagues: "@quiniela:miniLeagues",
-  referrals: "@quiniela:referrals",
-  referralConfig: "@quiniela:referralConfig",
-  notifications: "@quiniela:notifications",
-  adminLogs: "@quiniela:adminLogs",
-  previousRanks: "@quiniela:previousRanks",
-};
+const emptyReferralConfig: ReferralProgramConfig = { isActive: false, defaultRewardType: "insignia", defaultRewardDescription: "Insignia simbólica" };
+const camel = (row: any) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), value]));
+const mapTeam = (r: any): Team => camel(r) as unknown as Team;
+const mapPlayer = (r: any): Player => camel(r) as unknown as Player;
+const mapTournament = (r: any): Tournament => camel(r) as unknown as Tournament;
+const mapRound = (r: any): Round => camel(r) as unknown as Round;
+const mapMatch = (r: any): Match => ({ ...camel(r), date: r.match_date, time: r.match_time } as Match);
+const mapPrediction = (r: any): Prediction => camel(r) as unknown as Prediction;
+const mapQuiniela = (r: any): Quiniela => ({ ...camel(r), creatorId: r.organizer_id, isActive: r.status === "activa", participants: (r.quiniela_participants ?? []).map((p: any) => camel(p)) } as Quiniela);
 
 interface AppContextValue {
-  teams: Team[];
-  players: Player[];
-  tournaments: Tournament[];
-  rounds: Round[];
-  matches: Match[];
-  quinielas: Quiniela[];
-  predictions: Prediction[];
-  partidoDobles: RoundPartidoDoble[];
-  tournamentPredictions: TournamentPrediction[];
-  surprisePrizes: SurprisePrize[];
-  retoPerfecto: RetoPerfecto[];
-  miniLeagues: MiniLeague[];
-  referrals: Referral[];
-  referralConfig: ReferralProgramConfig;
-  notifications: AppNotification[];
-  adminLogs: AdminLog[];
-  isLoading: boolean;
-  getTeam: (id: string) => Team | undefined;
-  getMatch: (id: string) => Match | undefined;
-  getRound: (id: string) => Round | undefined;
-  getQuiniela: (id: string) => Quiniela | undefined;
-  getPrediction: (matchId: string, quinielaId: string) => Prediction | undefined;
-  getUserPredictions: (quinielaId: string) => Prediction[];
-  getMyQuinielas: () => Quiniela[];
-  getActiveQuinielas: () => Quiniela[];
-  requestJoinQuiniela: (code: string) => Promise<Quiniela | null>;
-  createQuinielaRequest: (request: QuinielaCreateRequest) => Promise<Quiniela>;
-  savePrediction: (prediction: Omit<Prediction, "id" | "createdAt" | "updatedAt">) => Promise<void>;
-  setPartidoDoble: (quinielaId: string, roundId: string, matchId: string) => Promise<boolean>;
-  getPartidoDoble: (quinielaId: string, roundId: string) => RoundPartidoDoble | undefined;
-  saveTournamentPrediction: (pred: Omit<TournamentPrediction, "id" | "createdAt">) => Promise<void>;
-  getTournamentPrediction: (quinielaId: string, tournamentId: string) => TournamentPrediction | undefined;
-  updateMatchResult: (matchId: string, updates: Partial<Match>) => Promise<void>;
-  recalculatePoints: (matchId: string) => Promise<void>;
-  setGolDeOro: (roundId: string, matchId: string) => Promise<void>;
-  getLeaderboard: (quinielaId?: string) => LeaderboardEntry[];
-  approveQuiniela: (quinielaId: string) => Promise<void>;
-  rejectQuiniela: (quinielaId: string, notes?: string) => Promise<void>;
-  validateQuiniela: (quinielaId: string) => Promise<void>;
-  confirmDeposit: (quinielaId: string) => Promise<void>;
-  activateQuiniela: (quinielaId: string) => Promise<void>;
-  deactivateQuiniela: (quinielaId: string) => Promise<void>;
-  updateQuinielaNotes: (quinielaId: string, notes: string) => Promise<void>;
-  confirmParticipant: (quinielaId: string, userId: string) => Promise<void>;
-  rejectParticipant: (quinielaId: string, userId: string) => Promise<void>;
-  addSurprisePrize: (prize: Omit<SurprisePrize, "id" | "createdAt">) => Promise<void>;
-  setRetoPerfecto: (entry: Omit<RetoPerfecto, "id" | "createdAt">) => Promise<void>;
-  createMiniLeague: (name: string, category: string, quinielaId?: string) => Promise<MiniLeague>;
-  joinMiniLeague: (code: string) => Promise<MiniLeague | null>;
-  confirmReferral: (referralId: string, rewardType?: string, rewardDescription?: string) => Promise<void>;
-  addNotification: (notif: Omit<AppNotification, "id" | "createdAt" | "isRead">) => Promise<void>;
-  markNotificationRead: (id: string) => Promise<void>;
-  getMyNotifications: () => AppNotification[];
-  refresh: () => Promise<void>;
-  getActiveRound: () => Round | undefined;
-  isRoundLocked: (roundId: string) => boolean;
-  isMatchLocked: (match: Match) => boolean;
+  teams: Team[]; players: Player[]; tournaments: Tournament[]; rounds: Round[]; matches: Match[]; quinielas: Quiniela[]; predictions: Prediction[];
+  partidoDobles: RoundPartidoDoble[]; tournamentPredictions: TournamentPrediction[]; surprisePrizes: SurprisePrize[]; retoPerfecto: RetoPerfecto[];
+  miniLeagues: MiniLeague[]; referrals: Referral[]; referralConfig: ReferralProgramConfig; notifications: AppNotification[]; adminLogs: AdminLog[]; isLoading: boolean;
+  getTeam: (id: string) => Team | undefined; getMatch: (id: string) => Match | undefined; getRound: (id: string) => Round | undefined; getQuiniela: (id: string) => Quiniela | undefined;
+  getPrediction: (matchId: string, quinielaId: string) => Prediction | undefined; getUserPredictions: (quinielaId: string) => Prediction[]; getMyQuinielas: () => Quiniela[]; getActiveQuinielas: () => Quiniela[];
+  requestJoinQuiniela: (code: string) => Promise<Quiniela | null>; createQuinielaRequest: (request: QuinielaCreateRequest) => Promise<Quiniela>;
+  savePrediction: (prediction: Omit<Prediction, "id" | "createdAt" | "updatedAt">) => Promise<void>; setPartidoDoble: (quinielaId: string, roundId: string, matchId: string) => Promise<boolean>;
+  getPartidoDoble: (quinielaId: string, roundId: string) => RoundPartidoDoble | undefined; saveTournamentPrediction: (pred: Omit<TournamentPrediction, "id" | "createdAt">) => Promise<void>;
+  getTournamentPrediction: (quinielaId: string, tournamentId: string) => TournamentPrediction | undefined; updateMatchResult: (matchId: string, updates: Partial<Match>) => Promise<void>;
+  recalculatePoints: (matchId: string) => Promise<void>; setGolDeOro: (roundId: string, matchId: string) => Promise<void>; getLeaderboard: (quinielaId?: string) => LeaderboardEntry[];
+  approveQuiniela: (id: string) => Promise<void>; rejectQuiniela: (id: string, notes?: string) => Promise<void>; validateQuiniela: (id: string) => Promise<void>;
+  activateQuiniela: (id: string) => Promise<void>; deactivateQuiniela: (id: string) => Promise<void>; updateQuinielaNotes: (id: string, notes: string) => Promise<void>;
+  confirmParticipant: (qid: string, uid: string) => Promise<void>; rejectParticipant: (qid: string, uid: string) => Promise<void>;
+  addSurprisePrize: (value: Omit<SurprisePrize, "id" | "createdAt">) => Promise<void>; setRetoPerfecto: (value: Omit<RetoPerfecto, "id" | "createdAt">) => Promise<void>;
+  createMiniLeague: (name: string, category: string, qid?: string) => Promise<MiniLeague>; joinMiniLeague: (code: string) => Promise<MiniLeague | null>;
+  confirmReferral: (id: string, rewardType?: string, rewardDescription?: string) => Promise<void>; addNotification: (value: Omit<AppNotification, "id" | "createdAt" | "isRead">) => Promise<void>;
+  markNotificationRead: (id: string) => Promise<void>; getMyNotifications: () => AppNotification[]; refresh: () => Promise<void>; getActiveRound: () => Round | undefined;
+  isRoundLocked: (id: string) => boolean; isMatchLocked: (match: Match) => boolean;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-const DEFAULT_REFERRAL_CONFIG: ReferralProgramConfig = {
-  isActive: true,
-  defaultRewardType: "insignia",
-  defaultRewardDescription: "Insignia de referidor",
-};
-
-async function persist<T>(key: string, data: T, setter: (v: T) => void) {
-  await AsyncStorage.setItem(key, JSON.stringify(data));
-  setter(data);
-}
-
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const { user, users, updateUser } = useAuth();
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [tournaments, setTournaments] = useState<Tournament[]>([]);
-  const [rounds, setRounds] = useState<Round[]>([]);
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [quinielas, setQuinielas] = useState<Quiniela[]>([]);
-  const [predictions, setPredictions] = useState<Prediction[]>([]);
-  const [partidoDobles, setPartidoDobles] = useState<RoundPartidoDoble[]>([]);
-  const [tournamentPredictions, setTournamentPredictions] = useState<TournamentPrediction[]>([]);
-  const [surprisePrizes, setSurprisePrizes] = useState<SurprisePrize[]>([]);
-  const [retoPerfecto, setRetoPerfectoState] = useState<RetoPerfecto[]>([]);
-  const [miniLeagues, setMiniLeagues] = useState<MiniLeague[]>([]);
-  const [referrals, setReferrals] = useState<Referral[]>([]);
-  const [referralConfig, setReferralConfig] = useState<ReferralProgramConfig>(DEFAULT_REFERRAL_CONFIG);
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [adminLogs, setAdminLogs] = useState<AdminLog[]>([]);
-  const [previousRanks, setPreviousRanks] = useState<Map<string, number>>(new Map());
-  const [isLoading, setIsLoading] = useState(true);
+  const { user, users, refreshUsers } = useAuth();
+  const [teams, setTeams] = useState<Team[]>([]); const [players, setPlayers] = useState<Player[]>([]); const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [rounds, setRounds] = useState<Round[]>([]); const [matches, setMatches] = useState<Match[]>([]); const [quinielas, setQuinielas] = useState<Quiniela[]>([]); const [predictions, setPredictions] = useState<Prediction[]>([]);
+  const [partidoDobles, setPartidoDobles] = useState<RoundPartidoDoble[]>([]); const [tournamentPredictions, setTournamentPredictions] = useState<TournamentPrediction[]>([]);
+  const [surprisePrizes, setSurprisePrizes] = useState<SurprisePrize[]>([]); const [retoPerfecto, setRetoPerfectoState] = useState<RetoPerfecto[]>([]); const [miniLeagues, setMiniLeagues] = useState<MiniLeague[]>([]);
+  const [referrals] = useState<Referral[]>([]); const [notifications, setNotifications] = useState<AppNotification[]>([]); const [adminLogs] = useState<AdminLog[]>([]); const [isLoading, setIsLoading] = useState(true);
 
   const refresh = useCallback(async () => {
-    const keys = Object.values(STORAGE);
-    const results = await Promise.all(keys.map((k) => AsyncStorage.getItem(k)));
-    const parse = <T,>(i: number, fallback: T): T => {
-      const raw = results[i];
-      return raw ? JSON.parse(raw) : fallback;
-    };
-    setTeams(parse(0, []));
-    setPlayers(parse(1, []));
-    setTournaments(parse(2, []));
-    setRounds(parse(3, []));
-    setMatches(parse(4, []));
-    setQuinielas(parse(5, []));
-    setPredictions(parse(6, []));
-    setPartidoDobles(parse(7, []));
-    setTournamentPredictions(parse(8, []));
-    setSurprisePrizes(parse(9, []));
-    setRetoPerfectoState(parse(10, []));
-    setMiniLeagues(parse(11, []));
-    setReferrals(parse(12, []));
-    setReferralConfig(parse(13, DEFAULT_REFERRAL_CONFIG));
-    setNotifications(parse(14, []));
-    setAdminLogs(parse(15, []));
-    const ranksRaw = results[16];
-    if (ranksRaw) {
-      const obj = JSON.parse(ranksRaw) as Record<string, number>;
-      setPreviousRanks(new Map(Object.entries(obj)));
-    }
+    if (!user) { setIsLoading(false); return; }
+    setIsLoading(true);
+    const [teamR, playerR, tournamentR, roundR, matchR, quinielaR, predictionR, doubleR, tournamentPredictionR, symbolicR, challengeR, leagueR, notificationR] = await Promise.all([
+      supabase.from("teams").select("*").order("name"), supabase.from("players").select("*").order("name"), supabase.from("tournaments").select("*").order("created_at", { ascending: false }),
+      supabase.from("rounds").select("*").order("number"), supabase.from("matches").select("*").order("match_date"), supabase.from("quinielas").select("*, quiniela_participants(*)").order("created_at", { ascending: false }),
+      supabase.from("predictions").select("*"), supabase.from("round_partido_doble").select("*"), supabase.from("tournament_predictions").select("*"),
+      supabase.from("symbolic_recognitions").select("*"), supabase.from("reto_perfecto").select("*"), supabase.from("mini_leagues").select("*"), supabase.from("notifications").select("*").eq("user_id", user.id),
+    ]);
+    const critical = [teamR, tournamentR, matchR, quinielaR, predictionR].find((r) => r.error);
+    if (critical?.error) throw critical.error;
+    setTeams((teamR.data ?? []).map(mapTeam)); setPlayers((playerR.data ?? []).map(mapPlayer)); setTournaments((tournamentR.data ?? []).map(mapTournament)); setRounds((roundR.data ?? []).map(mapRound));
+    setMatches((matchR.data ?? []).map(mapMatch)); setQuinielas((quinielaR.data ?? []).map(mapQuiniela)); setPredictions((predictionR.data ?? []).map(mapPrediction));
+    setPartidoDobles((doubleR.data ?? []).map(camel) as unknown as RoundPartidoDoble[]); setTournamentPredictions((tournamentPredictionR.data ?? []).map(camel) as unknown as TournamentPrediction[]);
+    setSurprisePrizes((symbolicR.data ?? []).map(camel) as unknown as SurprisePrize[]); setRetoPerfectoState((challengeR.data ?? []).map(camel) as unknown as RetoPerfecto[]); setMiniLeagues((leagueR.data ?? []).map(camel) as unknown as MiniLeague[]); setNotifications((notificationR.data ?? []).map(camel) as unknown as AppNotification[]);
     setIsLoading(false);
-  }, []);
+  }, [user]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { refresh().catch(() => setIsLoading(false)); }, [refresh]);
+  const updateQ = useCallback(async (id: string, values: Record<string, unknown>) => { const { error } = await supabase.from("quinielas").update(values).eq("id", id); if (error) throw error; await refresh(); }, [refresh]);
+  const getTeam = useCallback((id: string) => teams.find((v) => v.id === id), [teams]); const getMatch = useCallback((id: string) => matches.find((v) => v.id === id), [matches]); const getRound = useCallback((id: string) => rounds.find((v) => v.id === id), [rounds]); const getQuiniela = useCallback((id: string) => quinielas.find((v) => v.id === id), [quinielas]);
+  const isMatchLocked = useCallback((m: Match) => ["live", "finished", "cancelled"].includes(m.status), []); const isRoundLocked = useCallback((id: string) => matches.some((m) => m.roundId === id && isMatchLocked(m)), [matches, isMatchLocked]);
+  const getPrediction = useCallback((matchId: string, qid: string) => predictions.find((p) => p.userId === user?.id && p.matchId === matchId && p.quinielaId === qid), [predictions, user]);
+  const getUserPredictions = useCallback((qid: string) => predictions.filter((p) => p.userId === user?.id && p.quinielaId === qid), [predictions, user]);
+  const getMyQuinielas = useCallback(() => quinielas.filter((q) => q.creatorId === user?.id || q.participants.some((p) => p.userId === user?.id && p.status !== "eliminado")), [quinielas, user]);
+  const getActiveQuinielas = useCallback(() => quinielas.filter((q) => q.status === "activa"), [quinielas]);
+  const getPartidoDoble = useCallback((qid: string, rid: string) => partidoDobles.find((p) => p.userId === user?.id && p.quinielaId === qid && p.roundId === rid), [partidoDobles, user]);
+  const getTournamentPrediction = useCallback((qid: string, tid: string) => tournamentPredictions.find((p) => p.userId === user?.id && p.quinielaId === qid && p.tournamentId === tid), [tournamentPredictions, user]);
+  const getLeaderboard = useCallback((qid?: string) => buildLeaderboard(users, predictions, qid, new Map()), [users, predictions]);
+  const getMyNotifications = useCallback(() => notifications.filter((n) => n.userId === user?.id), [notifications, user]);
 
-  const logAdmin = useCallback(async (action: string, entityType: string, entityId: string, details?: Record<string, unknown>) => {
-    if (!user) return;
-    const log: AdminLog = {
-      id: `log${Date.now()}`,
-      adminId: user.id,
-      action,
-      entityType,
-      entityId,
-      details,
-      createdAt: new Date().toISOString(),
-    };
-    const updated = [...adminLogs, log];
-    await persist(STORAGE.adminLogs, updated, setAdminLogs);
-  }, [user, adminLogs]);
+  const requestJoinQuiniela = useCallback(async (code: string) => { if (!user) return null; const found = quinielas.find((q) => q.code.toUpperCase() === code.trim().toUpperCase() && q.status === "activa"); if (!found) return null; const { error } = await supabase.from("quiniela_participants").upsert({ quiniela_id: found.id, user_id: user.id, status: "pendiente" }, { onConflict: "quiniela_id,user_id", ignoreDuplicates: true }); if (error) throw error; await refresh(); return found; }, [quinielas, user, refresh]);
+  const createQuinielaRequest = useCallback(async (r: QuinielaCreateRequest) => { if (!user) throw new Error("Sesión requerida"); const code = Math.random().toString(36).slice(2, 8).toUpperCase(); const { data, error } = await supabase.from("quinielas").insert({ name: r.name, code, organizer_id: user.id, organizer_name: r.organizerName, tournament_id: r.tournamentId || null, tournament_name: r.tournamentName, quiniela_type: r.quinielaType, estimated_participants: r.estimatedParticipants, group_rules: r.rules, start_date: r.startDate || null, comments: r.comments }).select().single(); if (error) throw error; await supabase.from("quiniela_participants").insert({ quiniela_id: data.id, user_id: user.id, status: "confirmado", confirmed_at: new Date().toISOString() }); await refresh(); return mapQuiniela({ ...data, quiniela_participants: [] }); }, [user, refresh]);
+  const savePrediction = useCallback(async (p: Omit<Prediction, "id" | "createdAt" | "updatedAt">) => { if (!user) return; const match = matches.find((m) => m.id === p.matchId); if (match && isMatchLocked(match)) throw new Error("Este partido ya está cerrado"); const { error } = await supabase.from("predictions").upsert({ user_id: user.id, match_id: p.matchId, quiniela_id: p.quinielaId, winner: p.winner, home_score: p.homeScore, away_score: p.awayScore, is_partido_doble: p.isPartidoDoble ?? false, both_teams_score: p.bothTeamsScore, first_team_to_score: p.firstTeamToScore, corners_range: p.cornersRange, yellow_cards_range: p.yellowCardsRange, shots_on_target_range: p.shotsOnTargetRange, total_goals_range: p.totalGoalsRange, possession: p.possession }, { onConflict: "user_id,match_id,quiniela_id" }); if (error) throw error; await refresh(); }, [user, matches, isMatchLocked, refresh]);
+  const setPartidoDoble = useCallback(async (qid: string, rid: string, mid: string) => { if (!user) return false; const { error } = await supabase.from("round_partido_doble").upsert({ user_id: user.id, quiniela_id: qid, round_id: rid, match_id: mid }, { onConflict: "user_id,quiniela_id,round_id" }); if (error) return false; await refresh(); return true; }, [user, refresh]);
+  const saveTournamentPrediction = useCallback(async (p: Omit<TournamentPrediction, "id" | "createdAt">) => { if (!user) return; const { error } = await supabase.from("tournament_predictions").upsert({ user_id: user.id, quiniela_id: p.quinielaId, tournament_id: p.tournamentId, champion_team_id: p.championTeamId, general_leader_team_id: p.generalLeaderTeamId, top_scorer_player_id: p.topScorerPlayerId }, { onConflict: "user_id,quiniela_id,tournament_id" }); if (error) throw error; await refresh(); }, [user, refresh]);
+  const updateMatchResult = useCallback(async (id: string, u: Partial<Match>) => { const { error } = await supabase.from("matches").update({ home_score: u.homeScore, away_score: u.awayScore, status: u.status }).eq("id", id); if (error) throw error; await refresh(); }, [refresh]);
+  const recalculatePoints = useCallback(async (id: string) => { const { error } = await supabase.rpc("recalculate_match_points", { target_match_id: id }); if (error) throw error; await Promise.all([refresh(), refreshUsers()]); }, [refresh, refreshUsers]);
+  const setGolDeOro = useCallback(async (rid: string, mid: string) => { const { error } = await supabase.from("rounds").update({ gol_de_oro_match_id: mid }).eq("id", rid); if (error) throw error; await refresh(); }, [refresh]);
+  const participantStatus = useCallback(async (qid: string, uid: string, status: string) => { const { error } = await supabase.from("quiniela_participants").update({ status, confirmed_at: status === "confirmado" ? new Date().toISOString() : null, confirmed_by: user?.id }).eq("quiniela_id", qid).eq("user_id", uid); if (error) throw error; await refresh(); }, [user, refresh]);
+  const addSurprisePrize = useCallback(async (v: Omit<SurprisePrize, "id" | "createdAt">) => { const { error } = await supabase.from("symbolic_recognitions").insert({ quiniela_id: v.quinielaId, round_id: v.roundId, title: v.title, description: v.description, recipient_user_id: v.winnerUserId, created_by: user?.id }); if (error) throw error; await refresh(); }, [user, refresh]);
+  const setRetoPerfecto = useCallback(async (v: Omit<RetoPerfecto, "id" | "createdAt">) => { const { error } = await supabase.from("reto_perfecto").insert({ quiniela_id: v.quinielaId, round_id: v.roundId, winner_user_id: v.winnerUserId, is_accumulated: false, prize_description: v.prizeDescription }); if (error) throw error; await refresh(); }, [refresh]);
+  const createMiniLeague = useCallback(async (name: string, category: string, qid?: string) => { if (!user) throw new Error("Sesión requerida"); const code = Math.random().toString(36).slice(2, 8).toUpperCase(); const { data, error } = await supabase.from("mini_leagues").insert({ name, code, creator_id: user.id, category, quiniela_id: qid }).select().single(); if (error) throw error; await refresh(); return camel(data) as unknown as MiniLeague; }, [user, refresh]);
+  const joinMiniLeague = useCallback(async (code: string) => { const found = miniLeagues.find((l) => l.code === code.toUpperCase()); return found ?? null; }, [miniLeagues]);
+  const addNotification = useCallback(async (v: Omit<AppNotification, "id" | "createdAt" | "isRead">) => { const { error } = await supabase.from("notifications").insert({ user_id: v.userId, type: v.type, title: v.title, body: v.body }); if (error) throw error; await refresh(); }, [refresh]);
+  const markNotificationRead = useCallback(async (id: string) => { await supabase.from("notifications").update({ is_read: true }).eq("id", id); await refresh(); }, [refresh]);
+  const confirmReferral = useCallback(async () => {}, []);
 
-  const getTeam = useCallback((id: string) => teams.find((t) => t.id === id), [teams]);
-  const getMatch = useCallback((id: string) => matches.find((m) => m.id === id), [matches]);
-  const getRound = useCallback((id: string) => rounds.find((r) => r.id === id), [rounds]);
-  const getQuiniela = useCallback((id: string) => quinielas.find((q) => q.id === id), [quinielas]);
-  const getActiveRound = useCallback(() => rounds.find((r) => r.isActive), [rounds]);
-
-  const isMatchLocked = useCallback((match: Match) =>
-    match.status === "live" || match.status === "finished" || match.status === "cancelled",
-  []);
-
-  const isRoundLocked = useCallback((roundId: string) => {
-    const roundMatches = matches.filter((m) => m.roundId === roundId);
-    return roundMatches.some((m) => m.status === "live" || m.status === "finished");
-  }, [matches]);
-
-  const getPrediction = useCallback(
-    (matchId: string, quinielaId: string) =>
-      predictions.find((p) => p.matchId === matchId && p.quinielaId === quinielaId && p.userId === user?.id),
-    [predictions, user?.id],
-  );
-
-  const getUserPredictions = useCallback(
-    (quinielaId: string) => predictions.filter((p) => p.userId === user?.id && p.quinielaId === quinielaId),
-    [predictions, user?.id],
-  );
-
-  const getMyQuinielas = useCallback(
-    () => quinielas.filter((q) =>
-      user && q.participants.some((p) => p.userId === user.id && p.status !== "eliminado"),
-    ),
-    [quinielas, user],
-  );
-
-  const getActiveQuinielas = useCallback(
-    () => quinielas.filter((q) => q.status === "activa"),
-    [quinielas],
-  );
-
-  const getPartidoDoble = useCallback(
-    (quinielaId: string, roundId: string) =>
-      partidoDobles.find((pd) => pd.userId === user?.id && pd.quinielaId === quinielaId && pd.roundId === roundId),
-    [partidoDobles, user?.id],
-  );
-
-  const getTournamentPrediction = useCallback(
-    (quinielaId: string, tournamentId: string) =>
-      tournamentPredictions.find((tp) => tp.userId === user?.id && tp.quinielaId === quinielaId && tp.tournamentId === tournamentId),
-    [tournamentPredictions, user?.id],
-  );
-
-  const getLeaderboard = useCallback(
-    (quinielaId?: string) => buildLeaderboard(users, predictions, quinielaId, previousRanks),
-    [users, predictions, previousRanks],
-  );
-
-  const getMyNotifications = useCallback(
-    () => notifications.filter((n) => n.userId === user?.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [notifications, user?.id],
-  );
-
-  const addNotification = useCallback(async (notif: Omit<AppNotification, "id" | "createdAt" | "isRead">) => {
-    const newNotif: AppNotification = {
-      ...notif,
-      id: `notif${Date.now()}`,
-      isRead: false,
-      createdAt: new Date().toISOString(),
-    };
-    await persist(STORAGE.notifications, [...notifications, newNotif], setNotifications);
-  }, [notifications]);
-
-  const markNotificationRead = useCallback(async (id: string) => {
-    const updated = notifications.map((n) => n.id === id ? { ...n, isRead: true } : n);
-    await persist(STORAGE.notifications, updated, setNotifications);
-  }, [notifications]);
-
-  const requestJoinQuiniela = useCallback(async (code: string): Promise<Quiniela | null> => {
-    if (!user) return null;
-    const found = quinielas.find((q) => q.code.toUpperCase() === code.toUpperCase() && q.status === "activa");
-    if (!found) return null;
-    if (found.participants.some((p) => p.userId === user.id)) return found;
-    const updated = quinielas.map((q) =>
-      q.id === found.id
-        ? { ...q, participants: [...q.participants, { userId: user.id, status: "pendiente" as const, joinedAt: new Date().toISOString() }] }
-        : q,
-    );
-    await persist(STORAGE.quinielas, updated, setQuinielas);
-    return found;
-  }, [quinielas, user]);
-
-  const createQuinielaRequest = useCallback(async (request: QuinielaCreateRequest): Promise<Quiniela> => {
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const newQ: Quiniela = {
-      id: `q${Date.now()}`,
-      name: request.name,
-      code,
-      creatorId: user?.id ?? "unknown",
-      organizerName: request.organizerName,
-      tournamentId: request.tournamentId,
-      tournamentName: request.tournamentName,
-      quinielaType: request.quinielaType,
-      status: "pendiente",
-      estimatedParticipants: request.estimatedParticipants,
-      externalCost: request.externalCost,
-      physicalPrizes: request.physicalPrizes,
-      startDate: request.startDate,
-      comments: request.comments,
-      isValidated: false,
-      isDepositConfirmed: false,
-      participants: user ? [{ userId: user.id, status: "confirmado", joinedAt: new Date().toISOString(), confirmedAt: new Date().toISOString() }] : [],
-      isActive: false,
-      createdAt: new Date().toISOString(),
-    };
-    await persist(STORAGE.quinielas, [...quinielas, newQ], setQuinielas);
-    return newQ;
-  }, [quinielas, user]);
-
-  const savePrediction = useCallback(async (pred: Omit<Prediction, "id" | "createdAt" | "updatedAt">) => {
-    if (!user) return;
-    const match = matches.find((m) => m.id === pred.matchId);
-    if (match && isMatchLocked(match)) return;
-
-    const pd = partidoDobles.find((p) => p.userId === user.id && p.quinielaId === pred.quinielaId && p.matchId === pred.matchId);
-    const isPartidoDoble = !!pd;
-
-    const existing = predictions.find(
-      (p) => p.matchId === pred.matchId && p.quinielaId === pred.quinielaId && p.userId === user.id,
-    );
-    const now = new Date().toISOString();
-    const fullPred = { ...pred, isPartidoDoble };
-    let updated: Prediction[];
-    if (existing) {
-      updated = predictions.map((p) => p.id === existing.id ? { ...existing, ...fullPred, updatedAt: now } : p);
-    } else {
-      updated = [...predictions, { ...fullPred, id: `pred${Date.now()}`, createdAt: now, updatedAt: now }];
-      const badges = user.badges.includes("first_prediction") ? user.badges : [...user.badges, "first_prediction"];
-      await updateUser({ totalPredictions: user.totalPredictions + 1, badges });
-    }
-    await persist(STORAGE.predictions, updated, setPredictions);
-  }, [predictions, user, updateUser, matches, isMatchLocked, partidoDobles]);
-
-  const setPartidoDoble = useCallback(async (quinielaId: string, roundId: string, matchId: string): Promise<boolean> => {
-    if (!user) return false;
-    if (isRoundLocked(roundId)) return false;
-    const existing = partidoDobles.find((pd) => pd.userId === user.id && pd.quinielaId === quinielaId && pd.roundId === roundId);
-    const entry: RoundPartidoDoble = {
-      id: existing?.id ?? `pd${Date.now()}`,
-      userId: user.id,
-      quinielaId,
-      roundId,
-      matchId,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-    };
-    const updated = existing
-      ? partidoDobles.map((pd) => pd.id === existing.id ? entry : pd)
-      : [...partidoDobles, entry];
-    await persist(STORAGE.partidoDoble, updated, setPartidoDobles);
-    return true;
-  }, [user, partidoDobles, isRoundLocked]);
-
-  const saveTournamentPrediction = useCallback(async (pred: Omit<TournamentPrediction, "id" | "createdAt">) => {
-    if (!user) return;
-    const tournament = tournaments.find((t) => t.id === pred.tournamentId);
-    if (tournament?.startedAt) return;
-    const existing = tournamentPredictions.find(
-      (tp) => tp.userId === user.id && tp.quinielaId === pred.quinielaId && tp.tournamentId === pred.tournamentId,
-    );
-    const entry: TournamentPrediction = {
-      ...pred,
-      id: existing?.id ?? `tp${Date.now()}`,
-      userId: user.id,
-      isLocked: !!tournament?.startedAt,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-    };
-    const updated = existing
-      ? tournamentPredictions.map((tp) => tp.id === existing.id ? entry : tp)
-      : [...tournamentPredictions, entry];
-    await persist(STORAGE.tournamentPredictions, updated, setTournamentPredictions);
-  }, [user, tournaments, tournamentPredictions]);
-
-  const updateMatchResult = useCallback(async (matchId: string, updates: Partial<Match>) => {
-    const updated = matches.map((m) => m.id === matchId ? { ...m, ...updates } : m);
-    await persist(STORAGE.matches, updated, setMatches);
-  }, [matches]);
-
-  const recalculatePoints = useCallback(async (matchId: string) => {
-    const match = matches.find((m) => m.id === matchId);
-    if (!match) return;
-
-    const updated = predictions.map((p) => {
-      if (p.matchId !== matchId) return p;
-      const pd = partidoDobles.find((d) => d.userId === p.userId && d.matchId === matchId && d.quinielaId === p.quinielaId);
-      const result = calculatePoints(p, match, { isPartidoDoble: !!pd, isGolDeOro: match.isGolDeOro });
-      return { ...p, pointsEarned: result.points, isResultCorrect: result.isResultCorrect, isExactScore: result.isExactScore, isCalculated: true, isPartidoDoble: !!pd };
-    });
-    await persist(STORAGE.predictions, updated, setPredictions);
-
-    const lb = buildLeaderboard(users, updated);
-    const rankMap: Record<string, number> = {};
-    lb.forEach((e) => { rankMap[e.userId] = e.rank; });
-    await AsyncStorage.setItem(STORAGE.previousRanks, JSON.stringify(rankMap));
-    setPreviousRanks(new Map(Object.entries(rankMap)));
-  }, [matches, predictions, partidoDobles, users]);
-
-  const setGolDeOro = useCallback(async (roundId: string, matchId: string) => {
-    const updatedMatches = matches.map((m) =>
-      m.roundId === roundId ? { ...m, isGolDeOro: m.id === matchId } : m,
-    );
-    const updatedRounds = rounds.map((r) =>
-      r.id === roundId ? { ...r, golDeOroMatchId: matchId } : r,
-    );
-    await persist(STORAGE.matches, updatedMatches, setMatches);
-    await persist(STORAGE.rounds, updatedRounds, setRounds);
-    await logAdmin("marcar_gol_de_oro", "round", roundId, { matchId });
-  }, [matches, rounds, logAdmin]);
-
-  const updateQuiniela = useCallback(async (quinielaId: string, patch: Partial<Quiniela>) => {
-    const updated = quinielas.map((q) => q.id === quinielaId ? { ...q, ...patch } : q);
-    await persist(STORAGE.quinielas, updated, setQuinielas);
-  }, [quinielas]);
-
-  const approveQuiniela = useCallback(async (quinielaId: string) => {
-    await updateQuiniela(quinielaId, { status: "en_revision" });
-    await logAdmin("aprobar_quiniela", "quiniela", quinielaId);
-  }, [updateQuiniela, logAdmin]);
-
-  const rejectQuiniela = useCallback(async (quinielaId: string, notes?: string) => {
-    await updateQuiniela(quinielaId, { status: "rechazada", adminNotes: notes });
-    await logAdmin("rechazar_quiniela", "quiniela", quinielaId, { notes });
-  }, [updateQuiniela, logAdmin]);
-
-  const validateQuiniela = useCallback(async (quinielaId: string) => {
-    await updateQuiniela(quinielaId, { isValidated: true, status: "validada" });
-    await logAdmin("validar_quiniela", "quiniela", quinielaId);
-  }, [updateQuiniela, logAdmin]);
-
-  const confirmDeposit = useCallback(async (quinielaId: string) => {
-    await updateQuiniela(quinielaId, { isDepositConfirmed: true, status: "deposito_confirmado" });
-    await logAdmin("confirmar_deposito", "quiniela", quinielaId);
-  }, [updateQuiniela, logAdmin]);
-
-  const activateQuiniela = useCallback(async (quinielaId: string) => {
-    await updateQuiniela(quinielaId, { status: "activa", isActive: true });
-    await logAdmin("activar_quiniela", "quiniela", quinielaId);
-    const q = quinielas.find((x) => x.id === quinielaId);
-    if (q) {
-      await addNotification({
-        userId: q.creatorId,
-        type: "quiniela_aprobada",
-        title: "Quiniela aprobada",
-        body: `Tu quiniela "${q.name}" fue activada.`,
-      });
-    }
-  }, [updateQuiniela, logAdmin, quinielas, addNotification]);
-
-  const deactivateQuiniela = useCallback(async (quinielaId: string) => {
-    await updateQuiniela(quinielaId, { status: "cancelada", isActive: false });
-    await logAdmin("desactivar_quiniela", "quiniela", quinielaId);
-  }, [updateQuiniela, logAdmin]);
-
-  const updateQuinielaNotes = useCallback(async (quinielaId: string, notes: string) => {
-    await updateQuiniela(quinielaId, { adminNotes: notes });
-  }, [updateQuiniela]);
-
-  const confirmParticipant = useCallback(async (quinielaId: string, userId: string) => {
-    const updated = quinielas.map((q) =>
-      q.id === quinielaId
-        ? {
-            ...q,
-            participants: q.participants.map((p) =>
-              p.userId === userId ? { ...p, status: "confirmado" as const, confirmedAt: new Date().toISOString() } : p,
-            ),
-          }
-        : q,
-    );
-    await persist(STORAGE.quinielas, updated, setQuinielas);
-    await addNotification({
-      userId,
-      type: "participacion_confirmada",
-      title: "Participación confirmada",
-      body: "Tu solicitud de participación fue confirmada.",
-    });
-    await logAdmin("confirmar_participante", "participant", userId, { quinielaId });
-  }, [quinielas, addNotification, logAdmin]);
-
-  const rejectParticipant = useCallback(async (quinielaId: string, userId: string) => {
-    const updated = quinielas.map((q) =>
-      q.id === quinielaId
-        ? { ...q, participants: q.participants.map((p) => p.userId === userId ? { ...p, status: "rechazado" as const } : p) }
-        : q,
-    );
-    await persist(STORAGE.quinielas, updated, setQuinielas);
-  }, [quinielas]);
-
-  const addSurprisePrize = useCallback(async (prize: Omit<SurprisePrize, "id" | "createdAt">) => {
-    const entry: SurprisePrize = { ...prize, id: `sp${Date.now()}`, createdAt: new Date().toISOString() };
-    await persist(STORAGE.surprisePrizes, [...surprisePrizes, entry], setSurprisePrizes);
-    await logAdmin("publicar_premio", "surprise_prize", entry.id);
-  }, [surprisePrizes, logAdmin]);
-
-  const setRetoPerfecto = useCallback(async (entry: Omit<RetoPerfecto, "id" | "createdAt">) => {
-    const existing = retoPerfecto.find((r) => r.quinielaId === entry.quinielaId && r.roundId === entry.roundId);
-    const newEntry: RetoPerfecto = {
-      ...entry,
-      id: existing?.id ?? `rp${Date.now()}`,
-      createdAt: existing?.createdAt ?? new Date().toISOString(),
-    };
-    const updated = existing
-      ? retoPerfecto.map((r) => r.id === existing.id ? newEntry : r)
-      : [...retoPerfecto, newEntry];
-    await persist(STORAGE.retoPerfecto, updated, setRetoPerfectoState);
-  }, [retoPerfecto]);
-
-  const createMiniLeague = useCallback(async (name: string, category: string, quinielaId?: string): Promise<MiniLeague> => {
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const league: MiniLeague = {
-      id: `ml${Date.now()}`,
-      name,
-      code,
-      creatorId: user?.id ?? "unknown",
-      quinielaId,
-      category,
-      status: "pendiente",
-      members: user ? [user.id] : [],
-      createdAt: new Date().toISOString(),
-    };
-    await persist(STORAGE.miniLeagues, [...miniLeagues, league], setMiniLeagues);
-    return league;
-  }, [miniLeagues, user]);
-
-  const joinMiniLeague = useCallback(async (code: string): Promise<MiniLeague | null> => {
-    if (!user) return null;
-    const found = miniLeagues.find((ml) => ml.code.toUpperCase() === code.toUpperCase());
-    if (!found || found.members.includes(user.id)) return found ?? null;
-    const updated = miniLeagues.map((ml) =>
-      ml.id === found.id ? { ...ml, members: [...ml.members, user.id] } : ml,
-    );
-    await persist(STORAGE.miniLeagues, updated, setMiniLeagues);
-    return found;
-  }, [miniLeagues, user]);
-
-  const confirmReferral = useCallback(async (referralId: string, rewardType?: string, rewardDescription?: string) => {
-    const updated = referrals.map((r) =>
-      r.id === referralId
-        ? { ...r, status: "confirmado" as const, rewardType: (rewardType ?? r.rewardType) as Referral["rewardType"], rewardDescription: rewardDescription ?? r.rewardDescription, confirmedAt: new Date().toISOString() }
-        : r,
-    );
-    await persist(STORAGE.referrals, updated, setReferrals);
-    await logAdmin("confirmar_referido", "referral", referralId);
-  }, [referrals, logAdmin]);
-
-  return (
-    <AppContext.Provider value={{
-      teams, players, tournaments, rounds, matches, quinielas, predictions,
-      partidoDobles, tournamentPredictions, surprisePrizes, retoPerfecto: retoPerfecto,
-      miniLeagues, referrals, referralConfig, notifications, adminLogs, isLoading,
-      getTeam, getMatch, getRound, getQuiniela, getPrediction, getUserPredictions,
-      getMyQuinielas, getActiveQuinielas, requestJoinQuiniela, createQuinielaRequest,
-      savePrediction, setPartidoDoble, getPartidoDoble, saveTournamentPrediction,
-      getTournamentPrediction, updateMatchResult, recalculatePoints, setGolDeOro,
-      getLeaderboard, approveQuiniela, rejectQuiniela, validateQuiniela, confirmDeposit,
-      activateQuiniela, deactivateQuiniela, updateQuinielaNotes, confirmParticipant,
-      rejectParticipant, addSurprisePrize, setRetoPerfecto, createMiniLeague, joinMiniLeague,
-      confirmReferral, addNotification, markNotificationRead, getMyNotifications,
-      refresh, getActiveRound, isRoundLocked, isMatchLocked,
-    }}>
-      {children}
-    </AppContext.Provider>
-  );
+  const value = useMemo<AppContextValue>(() => ({ teams, players, tournaments, rounds, matches, quinielas, predictions, partidoDobles, tournamentPredictions, surprisePrizes, retoPerfecto, miniLeagues, referrals, referralConfig: emptyReferralConfig, notifications, adminLogs, isLoading, getTeam, getMatch, getRound, getQuiniela, getPrediction, getUserPredictions, getMyQuinielas, getActiveQuinielas, requestJoinQuiniela, createQuinielaRequest, savePrediction, setPartidoDoble, getPartidoDoble, saveTournamentPrediction, getTournamentPrediction, updateMatchResult, recalculatePoints, setGolDeOro, getLeaderboard, approveQuiniela: (id) => updateQ(id, { status: "activa", is_validated: true }), rejectQuiniela: (id, notes) => updateQ(id, { status: "rechazada", admin_notes: notes }), validateQuiniela: (id) => updateQ(id, { is_validated: true, status: "validada" }), activateQuiniela: (id) => updateQ(id, { status: "activa" }), deactivateQuiniela: (id) => updateQ(id, { status: "cancelada" }), updateQuinielaNotes: (id, notes) => updateQ(id, { admin_notes: notes }), confirmParticipant: (q, u) => participantStatus(q, u, "confirmado"), rejectParticipant: (q, u) => participantStatus(q, u, "rechazado"), addSurprisePrize, setRetoPerfecto, createMiniLeague, joinMiniLeague, confirmReferral, addNotification, markNotificationRead, getMyNotifications, refresh, getActiveRound: () => rounds.find((r) => r.isActive), isRoundLocked, isMatchLocked }), [teams, players, tournaments, rounds, matches, quinielas, predictions, partidoDobles, tournamentPredictions, surprisePrizes, retoPerfecto, miniLeagues, referrals, notifications, adminLogs, isLoading, getTeam, getMatch, getRound, getQuiniela, getPrediction, getUserPredictions, getMyQuinielas, getActiveQuinielas, requestJoinQuiniela, createQuinielaRequest, savePrediction, setPartidoDoble, getPartidoDoble, saveTournamentPrediction, getTournamentPrediction, updateMatchResult, recalculatePoints, setGolDeOro, getLeaderboard, updateQ, participantStatus, addSurprisePrize, setRetoPerfecto, createMiniLeague, joinMiniLeague, confirmReferral, addNotification, markNotificationRead, getMyNotifications, refresh, isRoundLocked, isMatchLocked]);
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
-export function useApp() {
-  const ctx = useContext(AppContext);
-  if (!ctx) throw new Error("useApp must be inside AppProvider");
-  return ctx;
-}
+export function useApp() { const ctx = useContext(AppContext); if (!ctx) throw new Error("useApp must be inside AppProvider"); return ctx; }

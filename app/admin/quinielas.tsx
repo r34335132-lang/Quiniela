@@ -34,7 +34,6 @@ export default function AdminQuinielasScreen() {
   const {
     quinielas,
     validateQuiniela,
-    confirmDeposit,
     activateQuiniela,
     deactivateQuiniela,
     rejectQuiniela,
@@ -58,8 +57,8 @@ export default function AdminQuinielasScreen() {
   const getUsername = (id: string) => users.find((u) => u.id === id)?.username ?? id;
 
   const handleActivate = (q: Quiniela) => {
-    if (!q.isValidated || !q.isDepositConfirmed) {
-      Alert.alert("Faltan validaciones", "Debes marcar Validado y Depósito confirmado antes de activar.");
+    if (!q.isValidated) {
+      Alert.alert("Falta validación", "Debes validar las reglas del grupo antes de activarlo.");
       return;
     }
     Alert.alert("Activar quiniela", `¿Activar "${q.name}"?`, [
@@ -82,7 +81,7 @@ export default function AdminQuinielasScreen() {
           <TouchableOpacity
             key={t.key}
             style={[styles.tab, tab === t.key && { borderBottomColor: colors.primary, borderBottomWidth: 2 }]}
-            onPress={() => setTab(t.key)}
+            onPress={() => t.key !== "all" && setTab(t.key)}
           >
             <Text style={[styles.tabText, { color: tab === t.key ? colors.primary : colors.mutedForeground }]}>
               {t.label} ({quinielas.filter((q) => q.status === t.key).length})
@@ -91,7 +90,7 @@ export default function AdminQuinielasScreen() {
         ))}
       </ScrollView>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad + 80 }]} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
         {filtered.length === 0 ? (
           <Text style={[styles.empty, { color: colors.mutedForeground }]}>No hay quinielas en este estado</Text>
         ) : (
@@ -112,11 +111,8 @@ export default function AdminQuinielasScreen() {
 
               {expandedId === q.id && (
                 <View style={styles.expanded}>
-                  {q.externalCost && (
-                    <Text style={[styles.detail, { color: colors.mutedForeground }]}>Cuota externa: {q.externalCost}</Text>
-                  )}
-                  {q.physicalPrizes && (
-                    <Text style={[styles.detail, { color: colors.mutedForeground }]}>Premios: {q.physicalPrizes}</Text>
+                  {q.rules && (
+                    <Text style={[styles.detail, { color: colors.mutedForeground }]}>Reglas: {q.rules}</Text>
                   )}
                   {q.comments && (
                     <Text style={[styles.detail, { color: colors.mutedForeground }]}>Comentarios: {q.comments}</Text>
@@ -124,7 +120,6 @@ export default function AdminQuinielasScreen() {
 
                   <View style={styles.actionRow}>
                     <ActionBtn label="Validar" icon="check" color="#00E676" active={q.isValidated} onPress={() => validateQuiniela(q.id)} />
-                    <ActionBtn label="Depósito" icon="check-circle" color="#7B61FF" active={q.isDepositConfirmed} onPress={() => confirmDeposit(q.id)} />
                     <ActionBtn label="Activar" icon="play" color={colors.primary} onPress={() => handleActivate(q)} />
                     <ActionBtn label="Rechazar" icon="x" color="#FF4560" onPress={() => rejectQuiniela(q.id, notes[q.id])} />
                     <ActionBtn label="Desactivar" icon="pause" color={colors.warning} onPress={() => deactivateQuiniela(q.id)} />

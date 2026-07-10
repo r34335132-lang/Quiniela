@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { DISCLAIMER_TEXT } from "@/constants/whatsapp";
+import { DISCLAIMER_TEXT } from "@/constants/legal";
 import { useColors } from "@/hooks/useColors";
 
 export function DisclaimerBanner() {

@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import React from "react";
 import {
   Alert,
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -17,11 +18,12 @@ import { useAuth } from "@/context/AuthContext";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { BADGES } from "@/constants/scoring";
+import { LEGAL_DOCUMENT_URL } from "@/constants/legal";
 
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { user, logout } = useAuth();
+  const { user, logout, deleteAccount } = useAuth();
   const { predictions } = useApp();
 
   const topPad = Math.max(insets.top, Platform.OS === "web" ? 67 : 0);
@@ -43,6 +45,11 @@ export default function ProfileScreen() {
     ]);
   };
 
+  const handleDeleteAccount = () => Alert.alert("Eliminar mi cuenta", "Esta acción es permanente y eliminará tus datos asociados.", [
+    { text: "Cancelar", style: "cancel" },
+    { text: "Eliminar definitivamente", style: "destructive", onPress: () => deleteAccount().catch(() => Alert.alert("No se pudo eliminar", "Inténtalo nuevamente.")) },
+  ]);
+
   const badgeList = Object.values(BADGES);
 
   const initials = user?.username.slice(0, 2).toUpperCase() ?? "U";
@@ -52,6 +59,8 @@ export default function ProfileScreen() {
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: topPad + 16, paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentInsetAdjustmentBehavior="automatic"
       >
         <LinearGradient
           colors={[colors.primary + "22", colors.secondary + "11", "transparent"]}
@@ -153,7 +162,7 @@ export default function ProfileScreen() {
             <Text style={[styles.sectionTitle, { color: colors.text }]}>Administración</Text>
             <TouchableOpacity
               style={[styles.adminBtn, { backgroundColor: colors.warning + "18", borderColor: colors.warning + "44" }]}
-              onPress={() => router.push("/admin/index")}
+              onPress={() => router.push("/admin/index" as any)}
             >
               <Feather name="settings" size={20} color={colors.warning} />
               <View style={styles.adminBtnInfo}>
@@ -205,12 +214,22 @@ export default function ProfileScreen() {
           </Text>
         </View>
 
+        <View style={styles.legalLinks}>
+          <TouchableOpacity onPress={() => Linking.openURL(LEGAL_DOCUMENT_URL)}><Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold" }}>Términos, privacidad y aviso legal</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push("/legal" as any)}><Text style={{ color: colors.primary }}>Reglas y aviso legal</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push("/privacy" as any)}><Text style={{ color: colors.primary }}>Política de privacidad</Text></TouchableOpacity>
+        </View>
+
         <TouchableOpacity
           style={[styles.logoutBtn, { borderColor: colors.destructive + "55" }]}
           onPress={handleLogout}
         >
           <Feather name="log-out" size={18} color={colors.destructive} />
           <Text style={[styles.logoutText, { color: colors.destructive }]}>Cerrar sesión</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.logoutBtn, { borderColor: colors.destructive + "55" }]} onPress={handleDeleteAccount}>
+          <Feather name="trash-2" size={18} color={colors.destructive} />
+          <Text style={[styles.logoutText, { color: colors.destructive }]}>Eliminar mi cuenta</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>
@@ -262,6 +281,7 @@ const styles = StyleSheet.create({
   ptsText: { fontSize: 13, fontFamily: "Inter_700Bold" },
   legalBox: { borderRadius: 12, borderWidth: 1, padding: 14, marginBottom: 16, marginTop: 8 },
   legalText: { fontSize: 10, fontFamily: "Inter_400Regular", lineHeight: 16, textAlign: "center" },
+  legalLinks: { gap: 12, alignItems: "center", marginBottom: 18 },
   logoutBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center",
     gap: 10, borderWidth: 1, borderRadius: 14, paddingVertical: 14, marginBottom: 8,

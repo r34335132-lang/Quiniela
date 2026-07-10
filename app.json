@@ -16,12 +16,19 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.rafafndz.quiniela",
+      "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "backgroundColor": "#070D1F"
+      "package": "com.rafafndz.quiniela",
+      "versionCode": 1,
+      "backgroundColor": "#070D1F",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#070D1F"
+      }
     },
     "web": {
       "favicon": "./assets/images/icon.png"
@@ -34,7 +41,9 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-secure-store",
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

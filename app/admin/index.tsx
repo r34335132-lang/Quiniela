@@ -83,7 +83,7 @@ export default function AdminScreen() {
             onPress={() => router.push("/admin/prizes")}
           >
             <Feather name="gift" size={18} color={colors.secondary} />
-            <Text style={[styles.adminNavText, { color: colors.secondary }]}>Premios y Reto Perfecto</Text>
+            <Text style={[styles.adminNavText, { color: colors.secondary }]}>Reconocimientos y Reto Perfecto</Text>
             <Feather name="chevron-right" size={16} color={colors.secondary} />
           </TouchableOpacity>
         </View>

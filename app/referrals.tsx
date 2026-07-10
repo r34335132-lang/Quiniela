@@ -20,7 +20,7 @@ export default function ReferralsScreen() {
   const handleShare = () => {
     if (!user?.referralCode) return;
     Share.share({
-      message: `¡Únete a Quiniela Deportiva! Usa mi código de referido: ${user.referralCode}. Sin pagos dentro de la app — solo pronósticos y diversión.`,
+      message: `¡Únete a Quiniela Deportiva! Usa mi código de referido: ${user.referralCode}. Pronósticos, puntos e insignias simbólicas.`,
     });
   };
 
@@ -52,7 +52,7 @@ export default function ReferralsScreen() {
         </View>
 
         <Text style={[styles.info, { color: colors.mutedForeground }]}>
-          Cuando un referido se confirma manualmente, puedes recibir puntos VIP, participación en rifa, insignia o descuento administrado fuera de la app. No se maneja dinero dentro de la app.
+          Cuando un referido se confirma, puedes recibir puntos, insignias o reconocimientos simbólicos dentro de la comunidad.
         </Text>
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Mis referidos ({myReferrals.length})</Text>

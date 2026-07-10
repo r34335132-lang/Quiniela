@@ -138,7 +138,6 @@ export const QUINIELA_STATUS_LABELS: Record<string, { label: string; color: stri
   pendiente: { label: "Pendiente", color: "#8899BB" },
   en_revision: { label: "En revisión", color: "#FFB020" },
   validada: { label: "Validada", color: "#00C4FF" },
-  deposito_confirmado: { label: "Depósito confirmado", color: "#7B61FF" },
   activa: { label: "Activa", color: "#00E676" },
   finalizada: { label: "Finalizada", color: "#8899BB" },
   rechazada: { label: "Rechazada", color: "#FF4560" },

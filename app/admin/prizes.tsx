@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { RETO_PERFECTO_DISCLAIMER } from "@/constants/whatsapp";
+import { RETO_PERFECTO_DISCLAIMER } from "@/constants/legal";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -44,7 +44,7 @@ export default function AdminPrizesScreen() {
       sponsorName: sponsor.trim() || undefined,
       isAwarded: false,
     });
-    Alert.alert("Premio publicado", "El premio sorpresa fue publicado para la jornada.");
+    Alert.alert("Reconocimiento publicado", "El reconocimiento simbólico fue publicado para la jornada.");
     setPrizeTitle("");
     setPrizeDesc("");
     setSponsor("");
@@ -67,33 +67,33 @@ export default function AdminPrizesScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Feather name="arrow-left" size={22} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Premios — Admin</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Reconocimientos — Admin</Text>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad + 80 }]} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>🎁 Premio sorpresa de jornada</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>⭐ Reconocimiento de jornada</Text>
           <Text style={[styles.sectionSub, { color: colors.mutedForeground }]}>
             Playera, balón, cena, reconocimiento de patrocinador, etc.
           </Text>
-          <TextInput style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]} placeholder="Título del premio" placeholderTextColor={colors.mutedForeground} value={prizeTitle} onChangeText={setPrizeTitle} />
+          <TextInput style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]} placeholder="Título del reconocimiento" placeholderTextColor={colors.mutedForeground} value={prizeTitle} onChangeText={setPrizeTitle} />
           <TextInput style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]} placeholder="Descripción" placeholderTextColor={colors.mutedForeground} value={prizeDesc} onChangeText={setPrizeDesc} />
           <TextInput style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]} placeholder="Patrocinador (opcional)" placeholderTextColor={colors.mutedForeground} value={sponsor} onChangeText={setSponsor} />
           <TouchableOpacity style={[styles.btn, { backgroundColor: colors.primary }]} onPress={handleAddPrize}>
-            <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Publicar premio sorpresa</Text>
+            <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Publicar reconocimiento</Text>
           </TouchableOpacity>
         </View>
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>🏆 Reto Perfecto</Text>
           <Text style={[styles.disclaimer, { color: colors.mutedForeground }]}>{RETO_PERFECTO_DISCLAIMER}</Text>
-          <TextInput style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]} placeholder="Descripción del premio acumulado" placeholderTextColor={colors.mutedForeground} value={retoDesc} onChangeText={setRetoDesc} />
+          <TextInput style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]} placeholder="Descripción del reconocimiento simbólico" placeholderTextColor={colors.mutedForeground} value={retoDesc} onChangeText={setRetoDesc} />
           <TouchableOpacity
             style={[styles.toggleRow, { borderColor: colors.border }]}
             onPress={() => setRetoAccumulated(!retoAccumulated)}
           >
             <Feather name={retoAccumulated ? "check-square" : "square"} size={18} color={colors.primary} />
-            <Text style={[styles.toggleText, { color: colors.text }]}>Marcar como premio acumulado (validación manual)</Text>
+            <Text style={[styles.toggleText, { color: colors.text }]}>Destacar como reconocimiento de la jornada</Text>
           </TouchableOpacity>
           <TouchableOpacity style={[styles.btn, { backgroundColor: colors.secondary }]} onPress={handleRetoPerfecto}>
             <Text style={[styles.btnText, { color: "#fff" }]}>Actualizar Reto Perfecto</Text>
@@ -102,7 +102,7 @@ export default function AdminPrizesScreen() {
 
         {surprisePrizes.length > 0 && (
           <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Premios publicados</Text>
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Reconocimientos publicados</Text>
             {surprisePrizes.map((p) => (
               <View key={p.id} style={[styles.prizeRow, { borderColor: colors.border }]}>
                 <Text style={[styles.prizeTitle, { color: colors.text }]}>{p.title}</Text>

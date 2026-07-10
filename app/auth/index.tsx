@@ -37,12 +37,13 @@ export default function AuthScreen() {
     setLoading(true);
     try {
       if (mode === "login") {
-        const ok = await login(email, password);
-        if (!ok) { setError("Correo o contraseña incorrectos"); return; }
+        const result = await login(email, password);
+        if (!result.ok) { setError(result.message ?? "No se pudo iniciar sesión"); return; }
       } else {
         if (password.length < 6) { setError("La contraseña debe tener al menos 6 caracteres"); return; }
-        const ok = await register(username, email, password);
-        if (!ok) { setError("El correo ya está registrado"); return; }
+        const result = await register(username, email, password);
+        if (!result.ok) { setError(result.message ?? "No se pudo crear la cuenta"); return; }
+        if (result.needsEmailConfirmation) { setError(result.message ?? "Revisa tu correo para confirmar la cuenta."); setMode("login"); return; }
       }
       router.replace("/(tabs)");
     } finally {

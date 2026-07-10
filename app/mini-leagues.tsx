@@ -43,7 +43,7 @@ export default function MiniLeaguesScreen() {
         <TouchableOpacity onPress={() => router.back()}><Feather name="arrow-left" size={22} color={colors.text} /></TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>Mini ligas</Text>
       </View>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic">
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>Crear mini liga</Text>
           <TextInput style={[styles.input, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]} placeholder="Nombre" placeholderTextColor={colors.mutedForeground} value={name} onChangeText={setName} />

@@ -4,7 +4,7 @@ import React from "react";
 import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { RETO_PERFECTO_DISCLAIMER } from "@/constants/whatsapp";
+import { RETO_PERFECTO_DISCLAIMER } from "@/constants/legal";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 
@@ -41,7 +41,7 @@ export default function RetoPerfectoScreen() {
             {retoPerfecto.filter((r) => r.roundId === activeRound.id).map((r) => (
               <View key={r.id} style={styles.retoInfo}>
                 {r.isAccumulated && (
-                  <Text style={[styles.accumulated, { color: colors.warning }]}>📦 Premio acumulado</Text>
+                  <Text style={[styles.accumulated, { color: colors.warning }]}>⭐ Reconocimiento de la jornada</Text>
                 )}
                 {r.prizeDescription && (
                   <Text style={[styles.prizeDesc, { color: colors.mutedForeground }]}>{r.prizeDescription}</Text>

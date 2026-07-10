@@ -1,10 +1,11 @@
 import { Feather } from "@expo/vector-icons";
-import * as Linking from "expo-linking";
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
@@ -17,10 +18,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DisclaimerBanner } from "@/components/DisclaimerBanner";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { QuinielaCard } from "@/components/QuinielaCard";
 import { QuinielaStatusBadge } from "@/components/QuinielaStatusBadge";
 import type { QuinielaCreateRequest, QuinielaType } from "@/constants/types";
-import { buildQuinielaWhatsAppMessage, getWhatsAppUrl } from "@/constants/whatsapp";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
@@ -31,6 +32,13 @@ const QUINIELA_TYPES: { value: QuinielaType; label: string }[] = [
   { value: "corporativa", label: "Corporativa" },
   { value: "amigos", label: "Amigos" },
 ];
+
+const formatDate = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
 
 export default function QuinielasScreen() {
   const colors = useColors();
@@ -49,6 +57,7 @@ export default function QuinielasScreen() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [joinError, setJoinError] = useState("");
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
@@ -56,11 +65,16 @@ export default function QuinielasScreen() {
     tournamentId: "",
     estimatedParticipants: "10",
     quinielaType: "amigos" as QuinielaType,
-    externalCost: "",
-    physicalPrizes: "",
-    startDate: new Date().toISOString().slice(0, 10),
+    rules: "",
+    startDate: formatDate(new Date()),
     comments: "",
   });
+
+  const selectedStartDate = new Date(`${form.startDate}T12:00:00`);
+  const handleDateChange = (event: DateTimePickerEvent, date?: Date) => {
+    if (Platform.OS === "android") setShowDatePicker(false);
+    if (event.type === "set" && date) setForm((current) => ({ ...current, startDate: formatDate(date) }));
+  };
 
   const handleJoin = async () => {
     if (!code.trim()) return;
@@ -92,8 +106,7 @@ export default function QuinielasScreen() {
       tournamentName: tournament?.name ?? "Torneo",
       quinielaType: form.quinielaType,
       estimatedParticipants: parseInt(form.estimatedParticipants, 10) || 10,
-      externalCost: form.externalCost.trim() || undefined,
-      physicalPrizes: form.physicalPrizes.trim() || undefined,
+      rules: form.rules.trim() || undefined,
       startDate: form.startDate,
       comments: form.comments.trim() || undefined,
     };
@@ -102,19 +115,12 @@ export default function QuinielasScreen() {
     setLoading(false);
     setCreateModal(false);
 
-    const message = buildQuinielaWhatsAppMessage(request);
-    const url = getWhatsAppUrl(message);
-
     Alert.alert(
       "Solicitud enviada",
-      "Tu quiniela fue enviada para revisión. El administrador validará la información y activará tu quiniela cuando corresponda.\n\nSe abrirá WhatsApp para completar tu solicitud.",
-      [
-        { text: "Después", style: "cancel" },
-        { text: "Abrir WhatsApp", onPress: () => Linking.openURL(url) },
-      ],
+      "Tu grupo de pronósticos fue enviado para revisión. La participación se confirma dentro de la app.",
     );
 
-    setForm({ ...form, name: "", externalCost: "", physicalPrizes: "", comments: "" });
+    setForm({ ...form, name: "", rules: "", comments: "" });
   };
 
   function getQuinielaStats(quinielaId: string) {
@@ -192,6 +198,7 @@ export default function QuinielasScreen() {
 
       {/* Join modal */}
       <Modal visible={joinModal} animationType="slide" transparent>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.modalHeader}>
@@ -219,12 +226,19 @@ export default function QuinielasScreen() {
             </TouchableOpacity>
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Create modal */}
       <Modal visible={createModal} animationType="slide" transparent>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : "height"} keyboardVerticalOffset={0}>
         <View style={styles.modalOverlay}>
-          <ScrollView contentContainerStyle={styles.modalScroll}>
+          <KeyboardAwareScrollViewCompat
+            contentContainerStyle={[styles.modalScroll, { paddingBottom: insets.bottom + 96 }]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            bottomOffset={32}
+          >
             <View style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={styles.modalHeader}>
                 <Text style={[styles.modalTitle, { color: colors.text }]}>Nueva quiniela</Text>
@@ -233,16 +247,14 @@ export default function QuinielasScreen() {
                 </TouchableOpacity>
               </View>
               <Text style={[styles.modalSub, { color: colors.mutedForeground }]}>
-                Completa el formulario. Tu solicitud será revisada por administración. No se procesa ningún pago dentro de la app.
+                Completa las reglas de tu grupo social. Los puntos, rankings e insignias son simbólicos.
               </Text>
 
               {[
                 { key: "name", label: "Nombre de la quiniela", placeholder: "Ej: Liga de la Oficina" },
                 { key: "organizerName", label: "Nombre del organizador", placeholder: "Tu nombre" },
                 { key: "estimatedParticipants", label: "Participantes estimados", placeholder: "10", keyboard: "numeric" as const },
-                { key: "externalCost", label: "Cuota acordada fuera de la app (opcional)", placeholder: "Ej: $100 por persona" },
-                { key: "physicalPrizes", label: "Premios físicos (opcional)", placeholder: "Ej: Playera, balón" },
-                { key: "startDate", label: "Fecha de inicio", placeholder: "2026-06-01" },
+                { key: "rules", label: "Reglas del grupo (opcional)", placeholder: "Ej: un pronóstico por partido" },
                 { key: "comments", label: "Comentarios adicionales", placeholder: "Detalles extra..." },
               ].map((field) => (
                 <View key={field.key} style={styles.fieldWrap}>
@@ -257,6 +269,38 @@ export default function QuinielasScreen() {
                   />
                 </View>
               ))}
+
+              <View style={styles.fieldWrap}>
+                <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Fecha de inicio</Text>
+                <TouchableOpacity
+                  style={[styles.dateButton, { backgroundColor: colors.muted, borderColor: colors.border }]}
+                  onPress={() => setShowDatePicker((visible) => !visible)}
+                >
+                  <Feather name="calendar" size={18} color={colors.primary} />
+                  <Text style={[styles.dateText, { color: colors.text }]}>{selectedStartDate.toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" })}</Text>
+                  <Feather name="chevron-down" size={16} color={colors.mutedForeground} />
+                </TouchableOpacity>
+                {showDatePicker && Platform.OS !== "web" && (
+                  <DateTimePicker
+                    value={selectedStartDate}
+                    mode="date"
+                    display={Platform.OS === "ios" ? "inline" : "default"}
+                    minimumDate={new Date()}
+                    onChange={handleDateChange}
+                    locale="es-MX"
+                    themeVariant="dark"
+                  />
+                )}
+                {showDatePicker && Platform.OS === "web" && (
+                  <TextInput
+                    style={[styles.fieldInput, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]}
+                    value={form.startDate}
+                    onChangeText={(value) => setForm((current) => ({ ...current, startDate: value }))}
+                    placeholder="AAAA-MM-DD"
+                    placeholderTextColor={colors.mutedForeground}
+                  />
+                )}
+              </View>
 
               <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Tipo de quiniela</Text>
               <View style={styles.typeRow}>
@@ -285,8 +329,9 @@ export default function QuinielasScreen() {
                   <Text style={[styles.modalBtnText, { color: colors.primaryForeground }]}>Enviar solicitud</Text>}
               </TouchableOpacity>
             </View>
-          </ScrollView>
+          </KeyboardAwareScrollViewCompat>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -294,6 +339,7 @@ export default function QuinielasScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  flex: { flex: 1 },
   headerBar: { paddingHorizontal: 16, paddingBottom: 14, borderBottomWidth: 1 },
   headerTitle: { fontSize: 24, fontFamily: "Inter_700Bold", marginBottom: 12 },
   headerActions: { flexDirection: "row", gap: 8 },
@@ -319,6 +365,8 @@ const styles = StyleSheet.create({
   fieldWrap: { gap: 4 },
   fieldLabel: { fontSize: 11, fontFamily: "Inter_600SemiBold" },
   fieldInput: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 14, fontFamily: "Inter_400Regular" },
+  dateButton: { minHeight: 50, flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12 },
+  dateText: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium", textTransform: "capitalize" },
   typeRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   typeChip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1 },
   joinError: { fontSize: 12, fontFamily: "Inter_400Regular" },

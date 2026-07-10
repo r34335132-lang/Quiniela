@@ -6,7 +6,6 @@ export type QuinielaStatus =
   | "pendiente"
   | "en_revision"
   | "validada"
-  | "deposito_confirmado"
   | "activa"
   | "finalizada"
   | "rechazada"
@@ -18,7 +17,7 @@ export type ParticipantStatus = "pendiente" | "confirmado" | "rechazado" | "elim
 
 export type ReferralStatus = "pendiente" | "confirmado" | "rechazado";
 
-export type ReferralRewardType = "puntos_vip" | "rifa" | "insignia" | "descuento_externo";
+export type ReferralRewardType = "puntos" | "insignia" | "reconocimiento";
 
 export type MiniLeagueStatus = "pendiente" | "activa" | "finalizada" | "rechazada";
 
@@ -38,6 +37,12 @@ export type NotificationType =
   | "quiniela_disponible"
   | "quiniela_aprobada"
   | "participacion_confirmada";
+
+export type CornersRange = "0-3" | "4-6" | "7-9" | "10+";
+export type CardsRange = "0-2" | "3-5" | "6+";
+export type ShotsRange = "0-3" | "4-7" | "8+";
+export type GoalsRange = "0-1" | "2-3" | "4+";
+export type PossessionPick = "home" | "away" | "draw";
 
 // ─── Entidades base ──────────────────────────────────────────────────────────
 
@@ -143,8 +148,7 @@ export interface QuinielaCreateRequest {
   tournamentName: string;
   quinielaType: QuinielaType;
   estimatedParticipants: number;
-  externalCost?: string;
-  physicalPrizes?: string;
+  rules?: string;
   startDate: string;
   comments?: string;
 }
@@ -160,12 +164,10 @@ export interface Quiniela {
   quinielaType: QuinielaType;
   status: QuinielaStatus;
   estimatedParticipants?: number;
-  externalCost?: string;
-  physicalPrizes?: string;
+  rules?: string;
   startDate?: string;
   comments?: string;
   isValidated: boolean;
-  isDepositConfirmed: boolean;
   adminNotes?: string;
   participants: QuinielaParticipant[];
   isActive: boolean;
@@ -182,6 +184,13 @@ export interface Prediction {
   winner?: "home" | "away" | "draw";
   homeScore?: number;
   awayScore?: number;
+  bothTeamsScore?: boolean;
+  firstTeamToScore?: "home" | "away";
+  cornersRange?: CornersRange;
+  yellowCardsRange?: CardsRange;
+  shotsOnTargetRange?: ShotsRange;
+  totalGoalsRange?: GoalsRange;
+  possession?: PossessionPick;
   isPartidoDoble?: boolean;
   pointsEarned?: number;
   isResultCorrect?: boolean;
@@ -221,7 +230,6 @@ export interface User {
   id: string;
   username: string;
   email: string;
-  password: string;
   role: UserRole;
   referralCode?: string;
   referredBy?: string;
@@ -261,7 +269,7 @@ export interface UserStreak {
   worstStreak: number;
 }
 
-// ─── Premios y retos ─────────────────────────────────────────────────────────
+// ─── Reconocimientos simbólicos y retos ──────────────────────────────────────
 
 export interface SurprisePrize {
   id: string;
