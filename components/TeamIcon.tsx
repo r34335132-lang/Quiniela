@@ -1,4 +1,5 @@
 import React from "react";
+import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import type { Team } from "@/constants/types";
 
@@ -25,6 +26,7 @@ export function TeamIcon({ team, size = 40 }: TeamIconProps) {
         },
       ]}
     >
+      {team.logoUrl ? <Image source={team.logoUrl} style={styles.logo} contentFit="contain" /> : <>
       <View
         style={[
           styles.inner,
@@ -45,6 +47,7 @@ export function TeamIcon({ team, size = 40 }: TeamIconProps) {
       >
         {team.shortName}
       </Text>
+      </>}
     </View>
   );
 }
@@ -66,4 +69,5 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     zIndex: 1,
   },
+  logo: { width: "86%", height: "86%" },
 });

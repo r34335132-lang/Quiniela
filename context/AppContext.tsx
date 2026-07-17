@@ -13,7 +13,7 @@ const mapTournament = (r: any): Tournament => camel(r) as unknown as Tournament;
 const mapRound = (r: any): Round => camel(r) as unknown as Round;
 const mapMatch = (r: any): Match => ({ ...camel(r), date: r.match_date, time: r.match_time } as Match);
 const mapPrediction = (r: any): Prediction => camel(r) as unknown as Prediction;
-const mapQuiniela = (r: any): Quiniela => ({ ...camel(r), creatorId: r.organizer_id, isActive: r.status === "activa", participants: (r.quiniela_participants ?? []).map((p: any) => camel(p)) } as Quiniela);
+const mapQuiniela = (r: any): Quiniela => ({ ...camel(r), creatorId: r.organizer_id, roundId: r.selected_round_id, predictionMode: "simple", isActive: r.status === "activa", participants: (r.quiniela_participants ?? []).map((p: any) => camel(p)) } as Quiniela);
 
 interface AppContextValue {
   teams: Team[]; players: Player[]; tournaments: Tournament[]; rounds: Round[]; matches: Match[]; quinielas: Quiniela[]; predictions: Prediction[];
@@ -77,8 +77,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const getLeaderboard = useCallback((qid?: string) => buildLeaderboard(users, predictions, qid, new Map()), [users, predictions]);
   const getMyNotifications = useCallback(() => notifications.filter((n) => n.userId === user?.id), [notifications, user]);
 
-  const requestJoinQuiniela = useCallback(async (code: string) => { if (!user) return null; const found = quinielas.find((q) => q.code.toUpperCase() === code.trim().toUpperCase() && q.status === "activa"); if (!found) return null; const { error } = await supabase.from("quiniela_participants").upsert({ quiniela_id: found.id, user_id: user.id, status: "pendiente" }, { onConflict: "quiniela_id,user_id", ignoreDuplicates: true }); if (error) throw error; await refresh(); return found; }, [quinielas, user, refresh]);
-  const createQuinielaRequest = useCallback(async (r: QuinielaCreateRequest) => { if (!user) throw new Error("Sesión requerida"); const code = Math.random().toString(36).slice(2, 8).toUpperCase(); const { data, error } = await supabase.from("quinielas").insert({ name: r.name, code, organizer_id: user.id, organizer_name: r.organizerName, tournament_id: r.tournamentId || null, tournament_name: r.tournamentName, quiniela_type: r.quinielaType, estimated_participants: r.estimatedParticipants, group_rules: r.rules, start_date: r.startDate || null, comments: r.comments }).select().single(); if (error) throw error; await supabase.from("quiniela_participants").insert({ quiniela_id: data.id, user_id: user.id, status: "confirmado", confirmed_at: new Date().toISOString() }); await refresh(); return mapQuiniela({ ...data, quiniela_participants: [] }); }, [user, refresh]);
+  const requestJoinQuiniela = useCallback(async (code: string) => {
+    if (!user) return null;
+    const found = quinielas.find((q) => q.code.toUpperCase() === code.trim().toUpperCase() && q.status === "activa");
+    if (!found) return null;
+    const existing = found.participants.find((p) => p.userId === user.id);
+    if (existing?.status === "confirmado") return found;
+    const { error } = await supabase.from("quiniela_participants").upsert({
+      quiniela_id: found.id,
+      user_id: user.id,
+      status: "confirmado",
+      confirmed_at: new Date().toISOString(),
+    }, { onConflict: "quiniela_id,user_id" });
+    if (error) throw error;
+    await refresh();
+    return found;
+  }, [quinielas, user, refresh]);
+  const createQuinielaRequest = useCallback(async (r: QuinielaCreateRequest) => { if (!user) throw new Error("Sesión requerida"); if (!r.tournamentId || !r.roundId) throw new Error("Selecciona una liga y una jornada"); const code = Math.random().toString(36).slice(2, 8).toUpperCase(); const { data, error } = await supabase.from("quinielas").insert({ name: r.name, code, organizer_id: user.id, organizer_name: r.organizerName, tournament_id: r.tournamentId, selected_round_id: r.roundId, tournament_name: r.tournamentName, quiniela_type: r.quinielaType, prediction_mode: "simple", estimated_participants: r.estimatedParticipants, group_rules: r.rules, start_date: r.startDate || null, comments: r.comments }).select().single(); if (error) throw error; await supabase.from("quiniela_participants").insert({ quiniela_id: data.id, user_id: user.id, status: "confirmado", confirmed_at: new Date().toISOString() }); await refresh(); return mapQuiniela({ ...data, quiniela_participants: [] }); }, [user, refresh]);
   const savePrediction = useCallback(async (p: Omit<Prediction, "id" | "createdAt" | "updatedAt">) => { if (!user) return; const match = matches.find((m) => m.id === p.matchId); if (match && isMatchLocked(match)) throw new Error("Este partido ya está cerrado"); const { error } = await supabase.from("predictions").upsert({ user_id: user.id, match_id: p.matchId, quiniela_id: p.quinielaId, winner: p.winner, home_score: p.homeScore, away_score: p.awayScore, is_partido_doble: p.isPartidoDoble ?? false, both_teams_score: p.bothTeamsScore, first_team_to_score: p.firstTeamToScore, corners_range: p.cornersRange, yellow_cards_range: p.yellowCardsRange, shots_on_target_range: p.shotsOnTargetRange, total_goals_range: p.totalGoalsRange, possession: p.possession }, { onConflict: "user_id,match_id,quiniela_id" }); if (error) throw error; await refresh(); }, [user, matches, isMatchLocked, refresh]);
   const setPartidoDoble = useCallback(async (qid: string, rid: string, mid: string) => { if (!user) return false; const { error } = await supabase.from("round_partido_doble").upsert({ user_id: user.id, quiniela_id: qid, round_id: rid, match_id: mid }, { onConflict: "user_id,quiniela_id,round_id" }); if (error) return false; await refresh(); return true; }, [user, refresh]);
   const saveTournamentPrediction = useCallback(async (p: Omit<TournamentPrediction, "id" | "createdAt">) => { if (!user) return; const { error } = await supabase.from("tournament_predictions").upsert({ user_id: user.id, quiniela_id: p.quinielaId, tournament_id: p.tournamentId, champion_team_id: p.championTeamId, general_leader_team_id: p.generalLeaderTeamId, top_scorer_player_id: p.topScorerPlayerId }, { onConflict: "user_id,quiniela_id,tournament_id" }); if (error) throw error; await refresh(); }, [user, refresh]);

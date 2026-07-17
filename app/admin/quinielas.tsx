@@ -19,6 +19,7 @@ import type { Quiniela, QuinielaStatus } from "@/constants/types";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { copyInviteUrl, getInviteUrl } from "@/lib/invite";
 
 const TABS: { key: QuinielaStatus | "all"; label: string }[] = [
   { key: "pendiente", label: "Pendientes" },
@@ -101,8 +102,20 @@ export default function AdminQuinielasScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.cardTitle, { color: colors.text }]}>{q.name}</Text>
                     <Text style={[styles.cardSub, { color: colors.mutedForeground }]}>
-                      {q.organizerName} · {q.tournamentName} · Código: {q.code}
+                      {q.organizerName} · {q.tournamentName} · Fácil 1X2
                     </Text>
+                    <TouchableOpacity
+                      style={styles.inviteRow}
+                      onPress={async () => {
+                        const ok = await copyInviteUrl(q.code);
+                        Alert.alert(ok ? "Link copiado" : "Link de invitación", getInviteUrl(q.code));
+                      }}
+                    >
+                      <Feather name="link" size={12} color={colors.primary} />
+                      <Text style={[styles.inviteText, { color: colors.primary }]} numberOfLines={1}>
+                        {getInviteUrl(q.code)}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                   <Feather name={expandedId === q.id ? "chevron-up" : "chevron-down"} size={18} color={colors.mutedForeground} />
                 </View>
@@ -205,6 +218,8 @@ const styles = StyleSheet.create({
   cardHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
   cardTitle: { fontSize: 15, fontFamily: "Inter_700Bold" },
   cardSub: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 2 },
+  inviteRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 },
+  inviteText: { flex: 1, fontSize: 11, fontFamily: "Inter_600SemiBold" },
   expanded: { marginTop: 12, gap: 10 },
   detail: { fontSize: 12, fontFamily: "Inter_400Regular" },
   actionRow: { flexDirection: "row", flexWrap: "wrap", gap: 6 },

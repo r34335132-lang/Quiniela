@@ -17,6 +17,7 @@ import { MatchCard } from "@/components/MatchCard";
 import { useApp } from "@/context/AppContext";
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { copyInviteUrl, getInviteUrl } from "@/lib/invite";
 
 export default function QuinielaDetailScreen() {
   const colors = useColors();
@@ -30,15 +31,15 @@ export default function QuinielaDetailScreen() {
 
   const quiniela = getQuiniela(id ?? "");
 
-  const activeRound = useMemo(
-    () => rounds.find((r) => r.isActive),
-    [rounds],
+  const selectedRound = useMemo(
+    () => rounds.find((round) => round.id === quiniela?.roundId),
+    [rounds, quiniela?.roundId],
   );
 
   const roundMatches = useMemo(
     () =>
-      activeRound ? matches.filter((m) => m.roundId === activeRound.id) : [],
-    [matches, activeRound],
+      selectedRound ? matches.filter((match) => match.roundId === selectedRound.id) : [],
+    [matches, selectedRound],
   );
 
   const leaderboard = useMemo(() => {
@@ -56,8 +57,15 @@ export default function QuinielaDetailScreen() {
     );
   }
 
-  const handleShare = () => {
-    Share.share({ message: `Únete a mi quiniela "${quiniela.name}". Código: ${quiniela.code}` });
+  const handleShare = async () => {
+    const url = getInviteUrl(quiniela.code);
+    const message = `Únete a la quiniela "${quiniela.name}" (fácil: gana / empate / pierde).\nEnlace: ${url}\nCódigo: ${quiniela.code}`;
+    const copied = await copyInviteUrl(quiniela.code);
+    if (copied && Platform.OS === "web") {
+      Alert.alert("Enlace copiado", "Comparte el link para que entren y hagan sus predicciones.");
+      return;
+    }
+    await Share.share({ message, url });
   };
 
   return (
@@ -95,21 +103,34 @@ export default function QuinielaDetailScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: bottomPad }]}
         showsVerticalScrollIndicator={false}
       >
-        <View
+          <View
           style={[
             styles.codeBanner,
             { backgroundColor: colors.primary + "18", borderColor: colors.primary + "44" },
           ]}
         >
           <Feather name="link" size={16} color={colors.primary} />
-          <Text style={[styles.codeLabel, { color: colors.mutedForeground }]}>Código de invitación:</Text>
-          <Text style={[styles.codeValue, { color: colors.primary }]}>{quiniela.code}</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[styles.codeLabel, { color: colors.mutedForeground }]}>
+              Link / código · Quiniela fácil (1 pt)
+            </Text>
+            <Text style={[styles.codeValue, { color: colors.primary }]} numberOfLines={1}>
+              {getInviteUrl(quiniela.code)}
+            </Text>
+            <Text style={[styles.codeLabel, { color: colors.mutedForeground }]}>Código: {quiniela.code}</Text>
+          </View>
           <TouchableOpacity onPress={handleShare}>
             <Feather name="copy" size={14} color={colors.primary} />
           </TouchableOpacity>
         </View>
 
         <Text style={[styles.sectionTitle, { color: colors.text }]}>Tabla de posiciones</Text>
+        {leaderboard.length > 0 && (
+          <View style={[styles.winnerBanner, { backgroundColor: colors.success + "18", borderColor: colors.success + "44" }]}>
+            <Feather name="award" size={20} color={colors.success} />
+            <Text style={[styles.winnerText, { color: colors.text }]}>Líder de la quiniela: {leaderboard.filter((entry) => entry.points === leaderboard[0].points).map((entry) => entry.username).join(", ")}</Text>
+          </View>
+        )}
         {leaderboard.map((entry) => (
           <View
             key={entry.userId}
@@ -152,7 +173,7 @@ export default function QuinielaDetailScreen() {
         ))}
 
         <Text style={[styles.sectionTitle, { color: colors.text, marginTop: 16 }]}>
-          {activeRound?.name ?? "Partidos"}
+          {selectedRound?.name ?? "Jornada no disponible"}
         </Text>
         {roundMatches.length === 0 ? (
           <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -172,20 +193,25 @@ export default function QuinielaDetailScreen() {
                 p.quinielaId === quiniela.id &&
                 p.userId === user?.id,
             );
+            const participantPredictions = predictions.filter((p) => p.matchId === match.id && p.quinielaId === quiniela.id);
+            const isRevealed = match.status !== "pending";
+            const actualWinner = match.status === "finished" && match.homeScore !== undefined && match.awayScore !== undefined
+              ? (match.homeScore > match.awayScore ? "home" : match.awayScore > match.homeScore ? "away" : "draw")
+              : undefined;
+            const choiceLabel = (winner?: "home" | "away" | "draw") => winner === "home" ? home.name : winner === "away" ? away.name : winner === "draw" ? "Empate" : "Sin elección";
             return (
-              <MatchCard
-                key={match.id}
-                match={match}
-                homeTeam={home}
-                awayTeam={away}
-                prediction={pred}
-                onPress={() =>
-                  router.push({
-                    pathname: "/match/[id]",
-                    params: { id: match.id, quinielaId: quiniela.id },
-                  })
-                }
-              />
+              <View key={match.id} style={styles.matchBlock}>
+                <MatchCard match={match} homeTeam={home} awayTeam={away} prediction={pred} onPress={() => router.push({ pathname: "/match/[id]", params: { id: match.id, quinielaId: quiniela.id } })} />
+                <View style={[styles.picksCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={styles.picksHeader}><Text style={[styles.picksTitle, { color: colors.text }]}>Elecciones del grupo</Text><Text style={{ color: colors.mutedForeground }}>{participantPredictions.length}/{quiniela.participants.filter((p) => p.status === "confirmado").length}</Text></View>
+                  {!isRevealed ? <Text style={[styles.pickMuted, { color: colors.mutedForeground }]}>Las elecciones se mostrarán cuando inicie el partido.</Text> : participantPredictions.map((choice) => {
+                    const username = users.find((candidate) => candidate.id === choice.userId)?.username ?? "Participante";
+                    const correct = actualWinner !== undefined && choice.winner === actualWinner;
+                    return <View key={choice.id} style={[styles.pickRow, { borderTopColor: colors.border }]}><Text style={[styles.pickUser, { color: colors.text }]}>{username}</Text><Text style={[styles.pickChoice, { color: correct ? colors.success : colors.mutedForeground }]}>{choiceLabel(choice.winner)}</Text>{actualWinner && <Feather name={correct ? "check-circle" : "x-circle"} size={16} color={correct ? colors.success : colors.destructive} />}</View>;
+                  })}
+                  {actualWinner && <Text style={[styles.actualResult, { color: colors.primary }]}>Ganó: {choiceLabel(actualWinner)} · Acertaron: {participantPredictions.filter((choice) => choice.winner === actualWinner).map((choice) => users.find((candidate) => candidate.id === choice.userId)?.username ?? "Participante").join(", ") || "nadie"}</Text>}
+                </View>
+              </View>
             );
           })
         )}
@@ -220,8 +246,19 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   codeLabel: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  codeValue: { fontSize: 18, fontFamily: "Inter_700Bold", letterSpacing: 2, flex: 1 },
+  codeValue: { fontSize: 13, fontFamily: "Inter_600SemiBold", flex: 1 },
   sectionTitle: { fontSize: 16, fontFamily: "Inter_700Bold", marginBottom: 10 },
+  winnerBanner: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderRadius: 12, padding: 12, marginBottom: 10 },
+  winnerText: { flex: 1, fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  matchBlock: { marginBottom: 12 },
+  picksCard: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
+  picksHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  picksTitle: { fontSize: 13, fontFamily: "Inter_700Bold" },
+  pickMuted: { fontSize: 12 },
+  pickRow: { flexDirection: "row", alignItems: "center", gap: 8, borderTopWidth: 1, paddingTop: 8 },
+  pickUser: { flex: 1, fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  pickChoice: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
+  actualResult: { fontSize: 12, fontFamily: "Inter_700Bold", lineHeight: 18 },
   lbRow: {
     flexDirection: "row",
     alignItems: "center",

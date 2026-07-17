@@ -217,7 +217,7 @@ export default function MatchDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id, quinielaId } = useLocalSearchParams<{ id: string; quinielaId: string }>();
   const { user } = useAuth();
-  const { getMatch, getTeam, getPrediction, savePrediction, recalculatePoints, setPartidoDoble, getPartidoDoble, getRound, isRoundLocked } = useApp();
+  const { getMatch, getTeam, getQuiniela, getPrediction, savePrediction, recalculatePoints, setPartidoDoble, getPartidoDoble, getRound, isRoundLocked } = useApp();
 
   const topPad = Math.max(insets.top, Platform.OS === "web" ? 67 : 0);
   const bottomPad = Math.max(insets.bottom + 20, Platform.OS === "web" ? 34 : 20);
@@ -226,6 +226,8 @@ export default function MatchDetailScreen() {
   const homeTeam = match ? getTeam(match.homeTeamId) : undefined;
   const awayTeam = match ? getTeam(match.awayTeamId) : undefined;
   const existing = match && quinielaId ? getPrediction(match.id, quinielaId) : undefined;
+  const quiniela = quinielaId ? getQuiniela(quinielaId) : undefined;
+  const isSimple = true;
 
   const isLocked = match?.status === "live" || match?.status === "finished" || match?.status === "cancelled";
 
@@ -274,16 +276,19 @@ export default function MatchDetailScreen() {
 
   const handleSave = async () => {
     if (!user || !quinielaId) return;
-    const winner: "home" | "away" | "draw" =
-      homeScore > awayScore ? "home" : awayScore > homeScore ? "away" : "draw";
+    const winner: "home" | "away" | "draw" = isSimple
+      ? (winnerPick ?? "draw")
+      : homeScore > awayScore ? "home" : awayScore > homeScore ? "away" : "draw";
+    const savedHomeScore = isSimple ? (winner === "home" ? 1 : 0) : homeScore;
+    const savedAwayScore = isSimple ? (winner === "away" ? 1 : 0) : awayScore;
     setSaving(true);
     await savePrediction({
       userId: user.id,
       matchId: match.id,
       quinielaId,
       winner,
-      homeScore,
-      awayScore,
+      homeScore: savedHomeScore,
+      awayScore: savedAwayScore,
       bothTeamsScore: bothScore,
       firstTeamToScore: firstTeam,
       cornersRange,
@@ -390,7 +395,7 @@ export default function MatchDetailScreen() {
           { key: "predict", label: "Pronosticar" },
           { key: "challenges", label: "Retos" },
           { key: "summary", label: "Mi voto" },
-        ] as const).map((t) => (
+        ] as const).filter((t) => !isSimple || t.key !== "challenges").map((t) => (
           <TouchableOpacity key={t.key} style={tabBtnStyle(t.key)} onPress={() => setActiveTab(t.key)}>
             <Text style={tabTextStyle(t.key)}>{t.label}</Text>
           </TouchableOpacity>
@@ -405,6 +410,26 @@ export default function MatchDetailScreen() {
         {/* ── PREDICT tab ── */}
         {activeTab === "predict" && (
           <>
+            {isSimple ? (
+              <View style={[styles.scoreSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>¿QUIÉN GANA?</Text>
+                <Text style={[styles.simpleHelp, { color: colors.mutedForeground }]}>Elige solamente un resultado para este partido.</Text>
+                <View style={styles.simpleChoices}>
+                  {([
+                    { value: "home", label: `Gana ${homeTeam.shortName}`, icon: "home", color: homeTeam.primaryColor },
+                    { value: "draw", label: "Empate", icon: "minus", color: colors.warning },
+                    { value: "away", label: `Gana ${awayTeam.shortName}`, icon: "navigation", color: awayTeam.primaryColor },
+                  ] as const).map((choice) => (
+                    <TouchableOpacity key={choice.value} disabled={isLocked || !quinielaId} onPress={() => setWinnerPick(choice.value)} style={[styles.simpleChoice, { borderColor: winnerPick === choice.value ? choice.color : colors.border, backgroundColor: winnerPick === choice.value ? choice.color + "22" : colors.muted }]}>
+                      <Feather name={choice.icon} size={20} color={choice.color} />
+                      <Text style={[styles.simpleChoiceText, { color: winnerPick === choice.value ? choice.color : colors.text }]}>{choice.label}</Text>
+                      {winnerPick === choice.value && <Feather name="check-circle" size={18} color={choice.color} />}
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={[styles.pointsInfoCard, { backgroundColor: colors.cardElevated, borderColor: colors.border }]}><Text style={[styles.pointsInfoTitle, { color: colors.text }]}>1 punto por acertar el resultado</Text></View>
+              </View>
+            ) : <>
             <View style={[styles.scoreSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
                 ELIGE TU MARCADOR
@@ -552,6 +577,7 @@ export default function MatchDetailScreen() {
                 </Text>
               </TouchableOpacity>
             )}
+            </>}
           </>
         )}
 
@@ -818,6 +844,10 @@ const styles = StyleSheet.create({
     borderRadius: 20, borderWidth: 1, padding: 20, marginBottom: 20,
     alignItems: "center", gap: 16,
   },
+  simpleHelp: { fontSize: 13, textAlign: "center" },
+  simpleChoices: { width: "100%", gap: 10 },
+  simpleChoice: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 14, paddingHorizontal: 16 },
+  simpleChoiceText: { flex: 1, fontSize: 15, fontFamily: "Inter_600SemiBold" },
   sectionLabel: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1 },
   sectionLabel2: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 1, marginBottom: 10 },
   scorePickers: { flexDirection: "row", alignItems: "center", width: "100%", gap: 4 },

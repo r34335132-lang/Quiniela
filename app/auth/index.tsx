@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/context/AuthContext";
 import { useColors } from "@/hooks/useColors";
+import { readPendingInvite } from "@/lib/invite";
 
 export default function AuthScreen() {
   const colors = useColors();
@@ -45,7 +46,9 @@ export default function AuthScreen() {
         if (!result.ok) { setError(result.message ?? "No se pudo crear la cuenta"); return; }
         if (result.needsEmailConfirmation) { setError(result.message ?? "Revisa tu correo para confirmar la cuenta."); setMode("login"); return; }
       }
-      router.replace("/(tabs)");
+      const pending = await readPendingInvite();
+      if (pending) router.replace(`/join/${pending}` as any);
+      else router.replace("/(tabs)");
     } finally {
       setLoading(false);
     }

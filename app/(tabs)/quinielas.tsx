@@ -1,5 +1,4 @@
 import { Feather } from "@expo/vector-icons";
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
@@ -33,18 +32,11 @@ const QUINIELA_TYPES: { value: QuinielaType; label: string }[] = [
   { value: "amigos", label: "Amigos" },
 ];
 
-const formatDate = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
 export default function QuinielasScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { matches, predictions, tournaments, getMyQuinielas, requestJoinQuiniela, createQuinielaRequest, getActiveRound } = useApp();
+  const { matches, predictions, tournaments, rounds, getMyQuinielas, requestJoinQuiniela, createQuinielaRequest, getActiveRound } = useApp();
 
   const topPad = Math.max(insets.top, Platform.OS === "web" ? 67 : 0);
   const bottomPad = Math.max(insets.bottom + 60, Platform.OS === "web" ? 34 + 84 : 60);
@@ -57,24 +49,19 @@ export default function QuinielasScreen() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [joinError, setJoinError] = useState("");
-  const [showDatePicker, setShowDatePicker] = useState(false);
 
   const [form, setForm] = useState({
     name: "",
     organizerName: user?.username ?? "",
     tournamentId: "",
+    roundId: "",
     estimatedParticipants: "10",
     quinielaType: "amigos" as QuinielaType,
     rules: "",
-    startDate: formatDate(new Date()),
     comments: "",
   });
 
-  const selectedStartDate = new Date(`${form.startDate}T12:00:00`);
-  const handleDateChange = (event: DateTimePickerEvent, date?: Date) => {
-    if (Platform.OS === "android") setShowDatePicker(false);
-    if (event.type === "set" && date) setForm((current) => ({ ...current, startDate: formatDate(date) }));
-  };
+  const availableRounds = rounds.filter((round) => round.tournamentId === form.tournamentId && !round.isClosed);
 
   const handleJoin = async () => {
     if (!code.trim()) return;
@@ -87,7 +74,7 @@ export default function QuinielasScreen() {
       setCode("");
       Alert.alert(
         "Solicitud enviada",
-        "Tu participación quedó pendiente de confirmación. El organizador o administración validará tu acceso.",
+        "Tu participación quedó confirmada. Comparte el link de la quiniela para que otros entren.",
       );
     } else {
       setJoinError("Código inválido o quiniela no activa.");
@@ -95,19 +82,26 @@ export default function QuinielasScreen() {
   };
 
   const handleCreate = async () => {
-    if (!form.name.trim() || !form.organizerName.trim()) return;
-    const tournament = tournaments.find((t) => t.isActive) ?? tournaments[0];
+    if (!form.name.trim() || !form.organizerName.trim() || !form.tournamentId || !form.roundId) {
+      Alert.alert("Faltan datos", "Selecciona una liga y una jornada creadas por el administrador.");
+      return;
+    }
+    const tournament = tournaments.find((t) => t.id === form.tournamentId);
+    const selectedRound = rounds.find((round) => round.id === form.roundId);
+    if (!tournament || !selectedRound) return;
     setLoading(true);
 
     const request: QuinielaCreateRequest = {
       name: form.name.trim(),
       organizerName: form.organizerName.trim(),
-      tournamentId: form.tournamentId || tournament?.id || "tr1",
-      tournamentName: tournament?.name ?? "Torneo",
+      tournamentId: tournament.id,
+      tournamentName: tournament.name,
+      roundId: selectedRound.id,
       quinielaType: form.quinielaType,
+      predictionMode: "simple",
       estimatedParticipants: parseInt(form.estimatedParticipants, 10) || 10,
       rules: form.rules.trim() || undefined,
-      startDate: form.startDate,
+      startDate: selectedRound.startDate,
       comments: form.comments.trim() || undefined,
     };
 
@@ -270,39 +264,23 @@ export default function QuinielasScreen() {
                 </View>
               ))}
 
-              <View style={styles.fieldWrap}>
-                <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Fecha de inicio</Text>
-                <TouchableOpacity
-                  style={[styles.dateButton, { backgroundColor: colors.muted, borderColor: colors.border }]}
-                  onPress={() => setShowDatePicker((visible) => !visible)}
-                >
-                  <Feather name="calendar" size={18} color={colors.primary} />
-                  <Text style={[styles.dateText, { color: colors.text }]}>{selectedStartDate.toLocaleDateString("es-MX", { day: "2-digit", month: "long", year: "numeric" })}</Text>
-                  <Feather name="chevron-down" size={16} color={colors.mutedForeground} />
-                </TouchableOpacity>
-                {showDatePicker && Platform.OS !== "web" && (
-                  <DateTimePicker
-                    value={selectedStartDate}
-                    mode="date"
-                    display={Platform.OS === "ios" ? "inline" : "default"}
-                    minimumDate={new Date()}
-                    onChange={handleDateChange}
-                    locale="es-MX"
-                    themeVariant="dark"
-                  />
-                )}
-                {showDatePicker && Platform.OS === "web" && (
-                  <TextInput
-                    style={[styles.fieldInput, { backgroundColor: colors.muted, borderColor: colors.border, color: colors.text }]}
-                    value={form.startDate}
-                    onChangeText={(value) => setForm((current) => ({ ...current, startDate: value }))}
-                    placeholder="AAAA-MM-DD"
-                    placeholderTextColor={colors.mutedForeground}
-                  />
-                )}
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Liga</Text>
+              <View style={styles.typeRow}>
+                {tournaments.filter((tournament) => tournament.isActive).map((tournament) => (
+                  <TouchableOpacity key={tournament.id} style={[styles.typeChip, { backgroundColor: form.tournamentId === tournament.id ? colors.primary : colors.muted, borderColor: form.tournamentId === tournament.id ? colors.primary : colors.border }]} onPress={() => setForm({ ...form, tournamentId: tournament.id, roundId: "" })}>
+                    <Text style={{ color: form.tournamentId === tournament.id ? colors.primaryForeground : colors.text, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>{tournament.name} · {tournament.season}</Text>
+                  </TouchableOpacity>
+                ))}
               </View>
+              {tournaments.filter((tournament) => tournament.isActive).length === 0 && <Text style={[styles.joinError, { color: colors.warning }]}>El administrador todavía no ha publicado ligas.</Text>}
 
-              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Tipo de quiniela</Text>
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Jornada</Text>
+              <View style={styles.typeRow}>
+                {availableRounds.map((round) => <TouchableOpacity key={round.id} style={[styles.typeChip, { backgroundColor: form.roundId === round.id ? colors.secondary : colors.muted, borderColor: form.roundId === round.id ? colors.secondary : colors.border }]} onPress={() => setForm({ ...form, roundId: round.id })}><Text style={{ color: form.roundId === round.id ? colors.primaryForeground : colors.text, fontSize: 12, fontFamily: "Inter_600SemiBold" }}>{round.name}</Text></TouchableOpacity>)}
+              </View>
+              {!!form.tournamentId && availableRounds.length === 0 && <Text style={[styles.joinError, { color: colors.warning }]}>Esta liga no tiene jornadas abiertas.</Text>}
+
+              <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Tipo de grupo</Text>
               <View style={styles.typeRow}>
                 {QUINIELA_TYPES.map((t) => (
                   <TouchableOpacity
@@ -322,8 +300,8 @@ export default function QuinielasScreen() {
 
               <TouchableOpacity
                 onPress={handleCreate}
-                disabled={loading || !form.name.trim()}
-                style={[styles.modalBtn, { backgroundColor: colors.primary, borderRadius: colors.radius, opacity: !form.name.trim() ? 0.5 : 1, marginTop: 16 }]}
+                disabled={loading || !form.name.trim() || !form.tournamentId || !form.roundId}
+                style={[styles.modalBtn, { backgroundColor: colors.primary, borderRadius: colors.radius, opacity: !form.name.trim() || !form.tournamentId || !form.roundId ? 0.5 : 1, marginTop: 16 }]}
               >
                 {loading ? <ActivityIndicator color={colors.primaryForeground} /> :
                   <Text style={[styles.modalBtnText, { color: colors.primaryForeground }]}>Enviar solicitud</Text>}

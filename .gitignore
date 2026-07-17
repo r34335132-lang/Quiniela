@@ -33,9 +33,14 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
 
 # typescript
 *.tsbuildinfo
 .vercel
 
-.env
+# Next.js web app (carpeta independiente)
+web/.next/
+web/out/
+web/node_modules/
+web/.vercel/

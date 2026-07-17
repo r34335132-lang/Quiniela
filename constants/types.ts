@@ -12,6 +12,7 @@ export type QuinielaStatus =
   | "cancelada";
 
 export type QuinielaType = "general" | "privada" | "corporativa" | "amigos";
+export type PredictionMode = "simple";
 
 export type ParticipantStatus = "pendiente" | "confirmado" | "rechazado" | "eliminado";
 
@@ -53,6 +54,7 @@ export interface Team {
   primaryColor: string;
   secondaryColor: string;
   city: string;
+  logoUrl?: string;
 }
 
 export interface Player {
@@ -146,9 +148,11 @@ export interface QuinielaCreateRequest {
   organizerName: string;
   tournamentId: string;
   tournamentName: string;
+  roundId: string;
   quinielaType: QuinielaType;
   estimatedParticipants: number;
   rules?: string;
+  predictionMode: PredictionMode;
   startDate: string;
   comments?: string;
 }
@@ -161,10 +165,12 @@ export interface Quiniela {
   organizerName: string;
   tournamentId: string;
   tournamentName?: string;
+  roundId: string;
   quinielaType: QuinielaType;
   status: QuinielaStatus;
   estimatedParticipants?: number;
   rules?: string;
+  predictionMode: PredictionMode;
   startDate?: string;
   comments?: string;
   isValidated: boolean;

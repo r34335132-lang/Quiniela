@@ -71,6 +71,28 @@ export default function AdminScreen() {
       >
         <View style={styles.adminNav}>
           <TouchableOpacity
+            style={[styles.adminNavBtn, { backgroundColor: colors.primary + "18", borderColor: colors.primary + "44" }]}
+            onPress={() => router.push("/admin/competitions" as any)}
+          >
+            <Feather name="calendar" size={18} color={colors.primary} />
+            <Text style={[styles.adminNavText, { color: colors.primary }]}>Ligas, jornadas y partidos</Text>
+            <Feather name="chevron-right" size={16} color={colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.adminNavBtn, { backgroundColor: colors.success + "18", borderColor: colors.success + "44" }]}
+            onPress={() => router.push("/admin/teams" as any)}
+          >
+            <Feather name="shield" size={18} color={colors.success} />
+            <Text style={[styles.adminNavText, { color: colors.success }]}>Equipos y logos</Text>
+            <Feather name="chevron-right" size={16} color={colors.success} />
+          </TouchableOpacity>
+          <View style={[styles.modeHint, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Feather name="info" size={16} color={colors.primary} />
+            <Text style={[styles.modeHintText, { color: colors.mutedForeground }]}>
+              Las quinielas son modo fácil: gana / empate / pierde (1 punto por acierto). Al cargar el marcador final se suman los puntos del ranking.
+            </Text>
+          </View>
+          <TouchableOpacity
             style={[styles.adminNavBtn, { backgroundColor: colors.primary + "22", borderColor: colors.primary + "44" }]}
             onPress={() => router.push("/admin/quinielas")}
           >
@@ -221,6 +243,15 @@ const styles = StyleSheet.create({
     borderRadius: 12, borderWidth: 1, padding: 14,
   },
   adminNavText: { flex: 1, fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  modeHint: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+  },
+  modeHintText: { flex: 1, fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 18 },
   statsRow: { flexDirection: "row", gap: 10, marginBottom: 20 },
   golDeOroBadge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   statBox: { flex: 1, borderRadius: 14, borderWidth: 1, padding: 14, alignItems: "center", gap: 4 },

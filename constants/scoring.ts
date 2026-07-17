@@ -1,11 +1,12 @@
 import type { Match, Prediction } from "./types";
 
+/** Quiniela fácil: 1 punto por acertar local / empate / visitante. */
 export const SCORING = {
   resultPoints: 1,
-  exactScoreBonus: 3,
-  partidoDobleMultiplier: 2,
-  golDeOroMultiplier: 2,
-  maxMultiplier: 2,
+  exactScoreBonus: 0,
+  partidoDobleMultiplier: 1,
+  golDeOroMultiplier: 1,
+  maxMultiplier: 1,
   championPredictionPoints: 5,
 } as const;
 
@@ -29,7 +30,7 @@ export interface ScoringResult {
 export function calculatePoints(
   prediction: Prediction,
   match: Match,
-  options: ScoringOptions = {},
+  _options: ScoringOptions = {},
 ): ScoringResult {
   if (
     match.status !== "finished" ||
@@ -39,35 +40,16 @@ export function calculatePoints(
     return { points: 0, isResultCorrect: false, isExactScore: false };
   }
 
-  const rH = match.homeScore;
-  const rA = match.awayScore;
-  const pH = prediction.homeScore ?? 0;
-  const pA = prediction.awayScore ?? 0;
-
-  const realWinner = getWinner(rH, rA);
-  const predWinner = prediction.winner ?? getWinner(pH, pA);
-  const isExactScore = pH === rH && pA === rA;
+  const realWinner = getWinner(match.homeScore, match.awayScore);
+  const predWinner =
+    prediction.winner ??
+    getWinner(prediction.homeScore ?? 0, prediction.awayScore ?? 0);
   const isResultCorrect = predWinner === realWinner;
 
-  if (!isResultCorrect) {
-    return { points: 0, isResultCorrect: false, isExactScore: false };
-  }
-
-  let points = SCORING.resultPoints;
-  if (isExactScore) points += SCORING.exactScoreBonus;
-
-  let multiplier = 1;
-  const isPartidoDoble = options.isPartidoDoble ?? prediction.isPartidoDoble;
-  const isGolDeOro = options.isGolDeOro ?? match.isGolDeOro;
-
-  if (isPartidoDoble) multiplier *= SCORING.partidoDobleMultiplier;
-  if (isGolDeOro) multiplier *= SCORING.golDeOroMultiplier;
-  if (multiplier > SCORING.maxMultiplier) multiplier = SCORING.maxMultiplier;
-
   return {
-    points: Math.floor(points * multiplier),
-    isResultCorrect: true,
-    isExactScore,
+    points: isResultCorrect ? SCORING.resultPoints : 0,
+    isResultCorrect,
+    isExactScore: false,
   };
 }
 
@@ -107,12 +89,6 @@ export const BADGES: Record<string, { id: string; name: string; description: str
     name: "Mejor Racha",
     description: "Alcanzaste la mejor racha del torneo",
     icon: "flame",
-  },
-  exact_score: {
-    id: "exact_score",
-    name: "Marcador Exacto",
-    description: "Acierto de marcador exacto",
-    icon: "target",
   },
   reto_perfecto: {
     id: "reto_perfecto",
